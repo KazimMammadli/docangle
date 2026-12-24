@@ -19,7 +19,7 @@ upright, r = get_pipeline().correct("page.jpg") # the original image, rotated up
 ```
 
 * **An angle, a confidence and a review flag.** A page turned upside down is worse than a page that is a degree off, so every result carries the posterior of its quadrant and `needs_review`; send flagged pages to a person instead of trusting a guess.
-* **Fast and local.** A median of 35 to 45 ms per page on a laptop CPU including decoding the file, less on a GPU; no network access (numbers and sources below).
+* **Fast and local.** A median of 35 to 45 ms per page on a laptop CPU including decoding the file, less on a GPU. Pages never leave the machine; the only network access is the one-time model download of a `pip` install (numbers and sources below).
 * **Measured, not claimed.** Every number below comes from a command in this repository; the chapters give an interval wherever one was computed, and the weak spots are listed up front. The whole record is a book: **[docs/index.md](docs/index.md)**.
 
 ## Why it exists

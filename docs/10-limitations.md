@@ -40,7 +40,7 @@ Read this chapter before relying on docangle. It lists what is weak, what was ne
 * PDF: the JPEG fast path is opt-in and guarded, not proven on real scanned PDFs; the byte-token scan can miss a feature that only some pages carry (a kill switch exists).
 * GPU memory with an OCR on the same card: the OCR's pool grows with image area; crop white borders (the bundled tool does).
 * Determinism: bit-identical for a given input, model files and ONNX Runtime version; a different thread count can change the last digits of a logit.
-* Privacy: docangle runs entirely locally and makes no network calls. (`tools/ocr_pipeline.py` uses PaddleOCR, which downloads its models on first use.)
+* Privacy: docangle runs entirely locally and never sends a page anywhere. Its only network access is the one-time model download of a `pip` install; a clone, or `DOCANGLE_MODELS_DIR` pointing at a folder with the models, needs none. (`tools/ocr_pipeline.py` uses PaddleOCR, which downloads its models on first use.)
 
 ## 10.5 Data, licences and what is published
 
