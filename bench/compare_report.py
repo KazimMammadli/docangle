@@ -21,9 +21,9 @@ import sys
 
 import numpy as np
 
-from bench.compare_open_models import HOUGH_NAME, STRAIGHT, DocAngle, DocAngleCrop, MinAreaRect
+from bench.compare_open_models import HOUGH_NAME, STRAIGHT, DocAngle, MinAreaRect
 
-SHORT = {"docangle 4.4": "docangle", "docangle 4.4 + doc_crop": "docangle + doc_crop", "PP-LCNet_x1_0_doc_ori": "PP-LCNet", "docTR page orientation": "docTR",
+SHORT = {"docangle 5.0": "docangle", "PP-LCNet_x1_0_doc_ori": "PP-LCNet", "docTR page orientation": "docTR",
          "DocOrient 0.4.1": "DocOrient", "EfficientNetV2-S orientation model": "EfficientNetV2", "Tesseract 5 OSD": "Tesseract OSD",
          "docangle fine tilt by Hough": "docangle Hough", "textbook cv2.minAreaRect deskew": "minAreaRect"}
 UNSEEN = ("az", "ext_funsd")       # pools that docangle's own classifier never saw (docs/04-evaluation-protocol.md 4.2)
@@ -243,7 +243,7 @@ def blocks(runs):
             if len({r["level"] for r in sub}) > 1:
                 out.append((f"{k}/level", f"Wrong-quadrant % by degradation level — {s}", per_group_table(sub, quad, "level")))
             if any("tilt" in r.get(DocAngle.name, {}) for r in sub) and mode != "quarter":
-                fine = [c for c in cands if c in (DocAngle.name, DocAngleCrop.name, HOUGH_NAME, MinAreaRect.name)]
+                fine = [c for c in cands if c in (DocAngle.name, HOUGH_NAME, MinAreaRect.name)]
                 out.append((f"{k}/fine", f"Fine-angle task — {s}", fine_table(sub, fine)))
     if "uniform" in runs:
         out.append(("summary", "Summary", summary_table(runs)))

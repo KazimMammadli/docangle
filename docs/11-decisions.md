@@ -61,7 +61,7 @@ Every idea that was tried, how it was judged and what was decided. "Adopted" mea
 | **document finder on by default**, and a sure answer on the whole image beats an unsure one on the cut-out part | the finder alone raised the flips of the 6300 benchmark cases from 64 to 70; with the fallback 62, accepted flips 6 to 4, accepted errors of 5-45° 6 to 3, 59 angles better and 6 worse. 420 SmartDoc frames: flips 25 to 14, review 20.5 to 10.2 %, ≤ 1° 46.2 to 74.5 %, accepted errors of 5-45° 26 to 10 | **adopted** |
 | judge the finder's region by its contrast to the background | the distributions of right and wrong regions overlap | rejected |
 | faster profiles (fewer views) | one own view instead of two: −12 % time, +31 % throughput, non-inferior on the dev dump; profiles that also drop PP-LCNet views (−17 to −20 % time, +49 to +63 % throughput) are riskier, and removing PP-LCNet costs +7 accepted flips [+1, +15]; all unproven on real photos (§15, chapter 8.5) | opt-in |
-| GPU for the three ONNX models | identical results, 2× faster, half the CPU (§19) | opt-in (`ort_provider="cuda"`) |
+| GPU for the three ONNX models | identical results, 2× faster, half the CPU (§19, v4.4); about a third less of both with 5.0 (chapter 8.4) | opt-in (`ort_provider="cuda"`) |
 | PDF JPEG fast path | 6.9 s to 2.7 s for a synthetic 100-page JPEG-scan PDF; angles within 0.05° on 98 % | opt-in (`pdf_fast_path`) |
 
 ## 11.5 Robustness, speed and output quality

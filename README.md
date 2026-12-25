@@ -40,7 +40,7 @@ docangle combines the two halves into one answer in [-180°, 180°] and adds a f
 | exact quarter turns of clean pages (700 cases, 7 pools) | **0 wrong** |
 | real phone camera (SmartDoc, 926 frames of 30 English documents, the page covers about 12 % of the picture) | tilt within 1° in 73.8 %, wrong quadrant in 2.7 %, one of these 25 frames accepted; with the page cut out by hand 75.9 % and 0.6 % |
 | effect on OCR (12 Azerbaijani pages, 3 engines) | OCR alone 33-68 % word F1 (mean over nine angles), **with docangle 97-99 %** (the level of a perfectly straightened page) |
-| speed | median 18-27 ms per page for a JPEG file on a CPU (`reports/latency_files_2026_12.txt`), 20 ms for simulated phone photos already in memory; GPU: 16.8 ms against 38.6 ms CPU for in-memory pages in a separate environment (`reports/gpu_ab.txt`); a 100-page synthetic JPEG-scan PDF in 2.7 s with the opt-in JPEG fast path (6.9 s without it; 6.6 s for a Flate-compressed scan PDF, which the fast path does not take) |
+| speed | median 18-27 ms per page for a JPEG file on a CPU (`reports/latency_files_2026_12.txt`), 20 ms for simulated phone photos already in memory; GPU: 15.5 ms against 22.5 ms CPU for in-memory pages in a separate environment (`reports/gpu_ab.txt`); a 100-page synthetic JPEG-scan PDF in 2.7 s with the opt-in JPEG fast path (6.9 s without it; 6.6 s for a Flate-compressed scan PDF, which the fast path does not take) |
 | review | 0.4 % of the pages of the primary pools, 1.0 % of the mixed external pages, 1.4 % of simulated receipt photographs, 9.0 % of whole camera frames go to review |
 
 **Weak spots, stated up front.** There is no labelled set of real phone photos of the intended documents yet; photographic conditions are simulated and the only real camera footage is SmartDoc (30 English documents; the CORD receipts are turned and degraded by simulation). Title and figure pages flip in 0.7 % of cases (most are reviewed), and the fine tilt of photographed receipts is within 1° in only 73 %. [Chapter 10](docs/10-limitations.md) has the full list.
@@ -62,7 +62,7 @@ Same input images, same machine, same task, 95 % intervals that count pages ([ch
 <!-- generated:summary -->
 | tool | exact quarter turns | hand-held photo (quadrant ± 25°) | any angle | real phone frames, page cut out | real phone frames, whole frame | median ms per page, any angle |
 |---|---|---|---|---|---|---|
-| docangle | 0.0 % | 0.5 % | 0.8 % | 1.4 % | 7.6 % | 28 |
+| docangle | 0.0 % | 0.0 % | 0.0 % | 0.7 % | 2.6 % | 20 |
 | PP-LCNet | 1.0 % | 23.2 % | 38.7 % | 18.3 % | 27.9 % | 4 |
 | docTR | 4.0 % | 6.0 % | 10.1 % | 5.2 % | 14.8 % | 15 |
 | DocOrient | 19.4 % | 78.6 % | 82.4 % | 30.2 % | 52.4 % | 62 |
@@ -70,7 +70,7 @@ Same input images, same machine, same task, 95 % intervals that count pages ([ch
 | Tesseract OSD | 35.3 % | 64.2 % | 70.3 % | 95.5 % | 97.4 % | 472 |
 <!-- /generated -->
 
-On every setting docangle makes the fewest wrong-quadrant errors. The one clean-page setting where another tool comes close is exact quarter turns, where PP-LCNet (one of docangle's own voters) is within a point and 6 to 7 times faster. With tilt the others lose 6 to 63 points between exact quarter turns and any angle; behind docangle's own tilt step the best of them, docTR, still makes seven times its errors. docangle's review flag sends 2.7 % of the any-angle pages to a person and leaves 0.1 % wrong among the rest; the scores of the other tools separate their errors far less well (at the same share held back docTR stays wrong on 2.3 to 8.9 % of the rest), and none of them gives a fine angle. The chapter has the intervals, the per-pool tables, the tools behind docangle's straightening, the real-camera frames, and eleven threats to validity (some of which favour docangle).
+On every setting docangle makes the fewest wrong-quadrant errors. The one clean-page setting where another tool comes close is exact quarter turns, where PP-LCNet (one of docangle's own voters) is within a point and about 4 times faster. With tilt the others lose 6 to 63 points between exact quarter turns and any angle; behind docangle's own tilt step the best of them, docTR, is still wrong on 5.9 % of them, where docangle made no error in 752 cases (upper 95 % limit 1.4 %). docangle's review flag sends 0.5 % of the any-angle pages to a person; the scores of the other tools separate their errors far less well (at the same share held back docTR stays wrong on 3.2 to 11.6 % of the rest), and none of them gives a fine angle. The chapter has the intervals, the per-pool tables, the tools behind docangle's straightening, the real-camera frames, and eleven threats to validity (some of which favour docangle).
 
 ## Install
 

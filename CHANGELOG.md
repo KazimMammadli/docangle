@@ -2,6 +2,9 @@
 
 Format after Keep a Changelog; versions are the package versions. Every entry that changes results names the evidence (`reports/FINAL_REPORT.md` section numbers, §N, or chapters of `docs/`).
 
+## [Unreleased]
+- Documentation: the comparison with other tools (chapter 5, README) and the GPU timings are measured with 5.0.0. Wrong quadrants 0.0 / 0.0 / 0.0 / 0.7 / 2.6 % (4.4: 0.0 / 0.5 / 0.8 / 1.4 / 7.6 %) at a median of 15 to 20 ms per page (24 to 28 ms). The package is unchanged.
+
 ## [5.0.0] - 2026-12-25
 - Changed: the search for text lines (it only feeds `TOO_FEW_LINES`) stops when one sixth of the page has enough of them. A 1 MP JPEG takes 18.2 instead of 33.2 ms, an A4 scan at 300 dpi 27.3 instead of 42.5 ms. The decision changed on 2 of 8878 canvases, both answers stay right (`reports/line_gate_2026_12.txt`). `Result.num_lines` is therefore often the count of a part of the page.
 - **Removed** the old Hough fine tilt and the switches of finished experiments: `fine_estimator`, `pass1_strips`, `pass1_max_dim`, `axis_estimator`, `adaptive_canny`, `skip_pass2` (and its three limits), `speculative_pass2`, `large_residual_deg`, `fft_alarm_deg`, `confidence_model`, `too_few_lines_angle`, `parallel_classifiers`, `lcnet_tta` (use `lcnet_rots=(0,)`); the result fields `pass2_skipped` and `residual`; the reasons `LARGE_RESIDUAL` and `LARGE_FINE_DISAGREEMENT`. The defaults give the same angles and review flags (9900 simulated cases and 926 camera frames, whole and cut out); the confidence of six of the 9900, all with the same review decision, differs by up to 0.15.

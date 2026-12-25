@@ -52,7 +52,7 @@ def softmax(v):
 
 
 class DocAngle:
-    name = "docangle 4.4 (default, CPU)"
+    name = "docangle 5.0 (default, CPU)"
     task = "both"
 
     def __init__(self):
@@ -70,16 +70,6 @@ class DocAngle:
 
 
 HOUGH_NAME = "docangle fine tilt by Hough (v4.1 estimator)"      # in the stored results only; the estimator was removed after v4.5.0
-
-
-class DocAngleCrop(DocAngle):
-    name = "docangle 4.4 + doc_crop"
-    task = "quadrant"
-
-    def __init__(self):
-        from docangle import DocumentOrientationPipeline, PipelineConfig
-        self.pipe = DocumentOrientationPipeline(PipelineConfig(doc_crop=True))
-        self.last = None
 
 
 class PPLCNet:
@@ -317,8 +307,6 @@ def run(a):
         for cls in STRAIGHTENED:
             w_ = Straightened(cls())
             cands[w_.name] = w_
-    if a.mode == "smartdoc" and (not a.candidates or "DocAngleCrop" in a.candidates):
-        cands[DocAngleCrop.name] = DocAngleCrop()
     w = warm_page()
     for c in cands.values():                                      # load and warm everything before the first timed case
         c.predict(w)
