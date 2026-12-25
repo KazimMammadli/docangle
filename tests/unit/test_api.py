@@ -26,8 +26,6 @@ def test_regressor_is_optional_when_the_configuration_does_not_ask_for_it(tmp_pa
     assert 0 <= abs(DocumentOrientationPipeline(cfg).predict(img).angle) <= 180
     with pytest.raises(ModelNotFoundError, match="optional"):
         DocumentOrientationPipeline(PipelineConfig(onnx_path=str(tmp_path / "nope.onnx")))
-    with pytest.raises(ModelNotFoundError):                 # its angle for TOO_FEW_LINES pages needs the file as well
-        DocumentOrientationPipeline(PipelineConfig(onnx_path=str(tmp_path / "nope.onnx"), use_regressor_fallback=False, too_few_lines_angle="regressor"))
 
 
 def test_correct_reads_the_same_image_as_predict_when_the_jpeg_has_an_exif_orientation(tmp_path):
@@ -156,12 +154,6 @@ def test_gpu_pipeline_matches_cpu_when_a_gpu_is_available(az_pages):
         img = rotate_image_expanded(page, ang)
         a, b = cpu.predict(img), gpu.predict(img)
         assert angular_distance(a.angle, b.angle) < 0.05 and a.needs_review == b.needs_review
-
-
-def test_hough_strips_with_the_fourier_estimator_do_not_hang_a_batch(tmp_path):
-    imgs = [cv2.cvtColor(ruled_page(seed=k), cv2.COLOR_BGR2GRAY) for k in range(6)]
-    pipe = DocumentOrientationPipeline(PipelineConfig(pass1_strips=3, onnx_path=str(tmp_path / "x.onnx"), use_regressor_fallback=False))
-    assert len(pipe.predict_batch(imgs, max_workers=6)) == 6            # used to wait forever: band jobs queued behind their own parent
 
 
 def test_float_images_in_the_0_255_range_get_a_white_border():

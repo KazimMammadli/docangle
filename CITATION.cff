@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use docangle or the comparison in docs/05-comparison.md, please cite it as below and name the version and the commit."
 title: "docangle: document page orientation and skew estimation"
 type: software
-version: 4.4.0
-date-released: 2026-10-18
+version: 5.0.0
+date-released: 2026-12-25
 license: MIT
 authors:
   - name: "Kazim Mammadli"

@@ -27,19 +27,3 @@ def test_upright_output_has_horizontal_text(pipe, az_pages):
     prof = (g < 128).sum(axis=1).astype(float)
     assert prof.std() > 0 and res.angle is not None
     assert abs(angular_distance(res.angle, 27.0)) < 1.5
-
-
-def test_speculative_pass2_agrees_with_sequential(az_pages):
-    """Running the pass-2 Hough concurrently with the classifiers must not change the answer (beyond Hough noise)."""
-    from docangle import DocumentOrientationPipeline, PipelineConfig
-    a = DocumentOrientationPipeline(PipelineConfig(fine_estimator="hough", speculative_pass2=True))
-    b = DocumentOrientationPipeline(PipelineConfig(fine_estimator="hough", speculative_pass2=False))
-    far = []
-    for f in az_pages[:3]:
-        img = cv2.imread(f)
-        for ang in (0.0, 33.3, 120.0, -90.0):
-            rot = rotate_image_expanded(img, ang)
-            ra, rb = a.predict(rot), b.predict(rot)
-            if angular_distance(ra.angle, rb.angle) > 0.6:
-                far.append((f.split("/")[-1], ang, ra.angle, rb.angle))
-    assert not far, far

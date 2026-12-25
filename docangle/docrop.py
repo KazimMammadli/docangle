@@ -1,4 +1,4 @@
-"""Find the document in a photo that shows it small, on a desk or another background (opt-in: ``PipelineConfig(doc_crop=True)``).
+"""Find the document in a photo that shows it small, on a desk or another background (``PipelineConfig(doc_crop=False)`` switches it off).
 
 The pipeline assumes the page fills the image. On a phone photo of a page lying on a desk the text is tiny and the background dominates, so the angle
 is less reliable (SmartDoc whole frames: 8.9 % flips against 2.7 % when the document is cut out, reports/FINAL_REPORT.md section 14). This detector

@@ -32,15 +32,15 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--voter", choices=["doctr", "duarte"], default="doctr")
     a = ap.parse_args()
-    probe, doctr = Probe(PipelineConfig()), (DocTR() if a.voter == "doctr" else Duarte())
+    probe, doctr = Probe(PipelineConfig(early_exit_score=2.0, close_up_weight=0.0)), (DocTR() if a.voter == "doctr" else Duarte())
     doctr.perm = np.array([0, 3, 2, 1])          # measured for both models (calibrate_mapping)
     pipe = probe.pipe
     lc_wrapped = pipe._lcnet_logpost
     seen = {}
 
-    def spy(gray):                       # the straightened page that the voters see
+    def spy(gray, rots):                       # the straightened page that the voters see
         seen["g"] = gray
-        return lc_wrapped(gray)
+        return lc_wrapped(gray, rots)
     pipe._lcnet_logpost = spy
     rows = []
     for ds in a.datasets:

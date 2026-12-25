@@ -56,10 +56,6 @@ class OrientationClassifier:
         s = self._ensure()
         return s.run(None, {s.get_inputs()[0].name: x})[0]
 
-    def view_logits(self, gray: np.ndarray, k: int) -> np.ndarray:
-        """Logits (1, 4) of the single view rotated by 90*k (one task per view for parallel execution)."""
-        return self.logits(self.views(gray, (k,)))
-
     @staticmethod
     def vote(lg: np.ndarray, ks: Sequence[int], temperature: float = 1.0) -> np.ndarray:
         """Per-view log-softmax, rotation voting and renormalisation -> log-posterior over the 4 clockwise classes."""
@@ -73,9 +69,5 @@ class OrientationClassifier:
         return out
 
     def log_posterior(self, gray: np.ndarray, rots=(0, 1, 2, 3), temperature: float = 1.0) -> np.ndarray:
-        if rots is True:
-            rots = (0, 1, 2, 3)
-        elif rots is False:
-            rots = (0,)
         ks = tuple(rots)
         return self.vote(self.logits(self.views(gray, ks)), ks, temperature)

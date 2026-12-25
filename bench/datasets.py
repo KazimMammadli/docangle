@@ -6,6 +6,8 @@ import os
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_SKEW_FILE = os.path.join(ROOT, "bench", "source_skew.json")
+SOURCE_SKEW = json.load(open(_SKEW_FILE)) if os.path.isfile(_SKEW_FILE) else {}
 
 
 def _pool(name: str):
@@ -18,7 +20,8 @@ def _pool(name: str):
             return [os.path.join(ROOT, p) for p in json.load(f)]
     if name == "rvl_heldout":  # independent invoices: never used for training or checkpoint selection
         return sorted(glob.glob(os.path.join(ROOT, "data", "cache", "rvl_inv_heldout", "*.png")))
-    if name in ("ext_funsd", "ext_cord", "ext_doclaynet"):  # external sets, see src/prep_external.py; never trained on
+    if name in ("ext_funsd", "ext_cord", "ext_doclaynet",  # external sets, see src/prep_external.py; never trained on
+                "real_val", "rvl_inv_val", "cord_val", "doclaynet_val", "doclaynet_large_val"):  # val pools: for development, not to be reported
         return sorted(glob.glob(os.path.join(ROOT, "data", "cache", name, "*.png")))
     raise KeyError(name)
 
@@ -37,3 +40,13 @@ def pick(files, n: int, seed_index: int):
     start = (seed_index * n) % len(files)
     idx = [order[(start + i) % len(files)] for i in range(n)]
     return [files[i] for i in idx], (seed_index + 1) * n > len(files)
+
+
+def true_angle(name: str, path: str, applied: float):
+    """(angle of the text after turning the source page by ``applied`` degrees, whether that is exact to a degree).
+
+    Source scans are not always straight: bench/source_skew.json holds the skew of the tilted ones (how it was measured: docs/04-evaluation-protocol.md),
+    or null for a page whose own lines differ by more than a degree (a curved receipt). Unlisted pages count as straight.
+    """
+    skew = SOURCE_SKEW.get(f"{name}/{os.path.basename(path)}", 0.0)
+    return (applied + (skew or 0.0) + 180.0) % 360.0 - 180.0, skew is not None

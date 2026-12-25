@@ -2,7 +2,8 @@ import cv2
 import numpy as np
 import pytest
 
-from docangle.pipeline import _jpeg_size, _read_gray
+from docangle.jpeg import jpeg_size
+from docangle.pipeline import _read_gray
 
 
 def _jpeg(path, w, h, orientation=None):
@@ -20,11 +21,11 @@ def _jpeg(path, w, h, orientation=None):
 def test_jpeg_size_header_parse(tmp_path):
     p = tmp_path / "a.jpg"
     _jpeg(p, 3000, 2000)
-    assert _jpeg_size(p) == (3000, 2000)
+    assert jpeg_size(p) == (3000, 2000)
     q = tmp_path / "x.png"
     cv2.imwrite(str(q), np.zeros((10, 10), np.uint8))
-    assert _jpeg_size(q) is None
-    assert _jpeg_size(tmp_path / "missing.jpg") is None
+    assert jpeg_size(q) is None
+    assert jpeg_size(tmp_path / "missing.jpg") is None
 
 
 def test_reduced_decode_keeps_orientation_and_scale(tmp_path):

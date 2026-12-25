@@ -1,6 +1,6 @@
 # docangle: finding how a document page is turned
 
-*A design, evaluation and comparison record of an open-source page-orientation and skew estimator. Version 4.4.0, October 2026.*
+*A design, evaluation and comparison record of an open-source page-orientation and skew estimator. Version 5.0.0, December 2026.*
 
 `docangle` answers one question about a scanned or photographed page of Latin-script text: **by how many degrees is it rotated**, anywhere between -180° and +180°? It answers with an angle, a confidence and a `needs_review` flag, so that the pages it is unsure about go to a person instead of being guessed. It is a *pre-processing* step for OCR and archiving pipelines, not an OCR.
 
@@ -31,9 +31,9 @@ The raw lab notebook, written day by day while the work was done, is [`reports/F
 
 | claim | evidence | status |
 |---|---|---|
-| picks the right quadrant on simulated pages of any angle: 0.6 % wrong in 3600 cases, 0 of them accepted by the review rule on pages whose source is itself upright | chapter 6 | measured, simulated photographs |
+| picks the right quadrant on simulated pages of any angle: 0.36 % wrong in 3600 cases; on pages whose source is itself upright 0.11 %, 1 of them accepted by the review rule | chapter 6 | measured, simulated photographs |
 | the fine tilt is within 1° for 88.2-100.0 % of cases, depending on the pool (seven pools; the ground truth of simulated pages is exact up to the skew of the source scan) | chapter 6 | measured, simulated |
-| a real phone camera (SmartDoc, 30 English documents): on the cut-out page the Fourier tilt beats Hough (within 1°: 76.7 % against 64.8 %), on whole frames Hough is ahead (56.4 % against 46.4 %); review flags catch almost all flips | chapter 6 | measured, **small real data set** |
+| a real phone camera (SmartDoc, 30 English documents): within 1° in 73.8 % of the whole frames and 75.9 % of the cut-out pages, wrong quadrant in 2.7 % and 0.6 %; review flags catch almost all flips | chapter 6 | measured, **small real data set** |
 | docangle in front of Tesseract, PaddleOCR or EasyOCR brings each engine to the level of a perfectly straightened page | chapter 7 | measured on **12 clean pages** from 5 documents (not redistributable) |
 | fairly compared with the open-source orientation models we could run, docangle is the most accurate on arbitrary angles | chapter 5 | measured, same inputs and hardware |
 | works on real phone photos of *your* documents | — | **not measured: no labelled real photos of the target documents exist**; [chapter 9](09-usage.md) shows how to measure it |

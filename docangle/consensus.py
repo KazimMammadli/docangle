@@ -37,8 +37,6 @@ def apply_job_consensus(results: Sequence[Result], config: Optional[PipelineConf
     """Return new Results for one job (input order); the input Results are not modified."""
     cfg = config or PipelineConfig()
     out = list(results)
-    if cfg.confidence_model == "legacy":                    # that confidence is not a posterior, so it cannot be recomputed here
-        return out
     idx = [i for i, r in enumerate(results) if r.posterior is not None and r.angle is not None and r.fine_tilt is not None]
     if len(idx) < max(2, min_pages):
         return out
@@ -53,8 +51,7 @@ def apply_job_consensus(results: Sequence[Result], config: Optional[PipelineConf
         post = P[row] * ((1.0 - eps) * q + eps / 4.0)
         post /= post.sum()
         cur, new = _quadrant_index(r), int(np.argmax(post))
-        conf = float(post[new]) - (cfg.fallback_penalty if r.fallback_triggered else 0.0) \
-            - 0.15 * sum(c in r.reasons for c in ("LARGE_RESIDUAL", "LARGE_FINE_DISAGREEMENT"))     # the page's own penalties (pipeline.analyze)
+        conf = float(post[new]) - (cfg.fallback_penalty if r.fallback_triggered else 0.0)
         conf = round(max(0.0, min(1.0, conf)), 3)
         reasons = list(r.reasons)
         angle = r.angle

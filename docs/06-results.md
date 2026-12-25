@@ -2,40 +2,58 @@
 
 All numbers in this chapter come from the protocol of [chapter 4](04-evaluation-protocol.md) and from the version named in each heading; the raw result files are in [`reports/`](../reports/) and the day-by-day derivations in the [lab notebook](../reports/FINAL_REPORT.md) (section numbers are given as §N). Simulated photographs unless stated. The comparison with *other open-source tools* is chapter 5; this chapter is about docangle itself.
 
-## 6.1 Quadrant accuracy and review behaviour (v4.4 code, 3600 + 2700 simulated cases)
+## 6.1 Quadrant accuracy and review behaviour (code after v4.5, 3600 + 2700 simulated cases)
 
-Pages turned by any angle in [-180°, 180°], three degradation levels (`reports/bench_final_v4_4.json`, tables in `reports/FINAL_TABLES_v4_4.md`; run on mains power on the working tree that became this release, so the recorded commit is the last private one plus uncommitted changes). The first run of this benchmark, with the v4.3.0 code (`reports/bench_final_v4_3.json`), differs in the CORD pool (flips 3.67 %, ≤ 1° 87.4 %) and by at most 0.3 points in the ≤ 1° rate elsewhere; flips, accepted flips and review shares of every other pool are identical. "Known-bad source page" is the one RVL-CDIP invoice that is itself sideways in its source; its correct predictions count as flips against the raw label.
+Pages turned by any angle in [-180°, 180°], three degradation levels (`reports/bench_final_2026_12.json`, tables in `reports/FINAL_TABLES_2026_12.md`; the pools az and invoices were run on the laptop, the other five on a Kaggle CPU, several processes at once, so its times are not used). The cases are the same as in the v4.4 run (`reports/bench_final_v4_4.json`), but the fine angle is now scored against the angle of the *text*: 562 source pages that are themselves tilted have a measured skew, and 192 cases of curved pages count for flips and review only (§4.5 of [chapter 4](04-evaluation-protocol.md)). "Known-bad source page" is the one RVL-CDIP invoice that is itself sideways in its source; its correct predictions count as flips against the raw label.
 
 | pool group | cases | flips % (case-level 95 % interval) | flips without the known-bad page | accepted flips | ≤ 1° % | ≤ 0.5° % | sent to review % |
 |---|---|---|---|---|---|---|---|
-| primary pools (az, invoices, tobacco_cert, rvl_heldout) | 3600 | **0.58** [0.38, 0.89] | 0.33 | 9 (all on the known-bad page: **0 real**) | 95.7 | 87.4 | 1.1 |
+| primary pools (az, invoices, tobacco_cert, rvl_heldout) | 3600 | **0.36** [0.21, 0.62] | 0.11 | 10 (9 on the known-bad page: **1 real**) | 98.1 | 93.9 | 0.4 |
 | ... of which `az` (exact ground truth) | 900 | **0.00** [0.00, 0.43] | 0.00 | 0 | 100.0 | 100.0 | 0.1 |
-| external pools (FUNSD, DocLayNet, CORD) | 2700 | 1.93 [1.47, 2.52] | 1.93 | 6 | 93.3 | 87.0 | 3.8 |
-| ... `ext_funsd` (scanned forms) | 900 | 0.00 [0.00, 0.43] | 0.00 | 0 | 94.7 | 82.7 | 0.1 |
-| ... `ext_doclaynet` (report and manual pages) | 900 | 3.11 [2.16, 4.46] | 3.11 | 5 | 96.9 | 96.7 | 3.8 |
-| ... `ext_cord` (receipts photographed by phone) | 900 | 2.67 [1.80, 3.94] | 2.67 | 1 | 88.2 | 81.7 | 7.6 |
+| external pools (FUNSD, DocLayNet, CORD) | 2700 | **0.22** [0.10, 0.48] | 0.22 | 1 | 91.4 | 83.2 | 1.0 |
+| ... `ext_funsd` (scanned forms) | 900 | 0.00 [0.00, 0.43] | 0.00 | 0 | 97.9 | 93.3 | 0.1 |
+| ... `ext_doclaynet` (report and manual pages) | 900 | 0.67 [0.31, 1.45] | 0.67 | 1 | 99.3 | 99.2 | 1.3 |
+| ... `ext_cord` (receipts photographed by phone) | 900 | 0.00 [0.00, 0.43] | 0.00 | 0 | 73.4 | 50.1 | 1.4 |
 
-Hand-held mode (`quad_tilt`, a quadrant plus up to ±25°, 2400 primary-pool cases): flips 0.42 % [0.23, 0.77] (case-level interval), 6 accepted, ≤ 1° 95.5 %, review 1.2 % (`reports/FINAL_TABLES_v4_4_quadtilt.md`; the v4.3.0 code gave 0.46 %).
+**Against v4.5 on the same cases and the same truth** (without the known-bad page):
 
-**Page-level honesty.** The 3600 cases are rotations of 659 distinct pages and the flips sit on very few of them (here 21 flips on 9 pages, 8 of them without the sideways source page: `reports/page_interval_v4_4.txt`). The honest interval for the primary-pool flip rate is therefore the page-cluster one, not the case-level interval above (§4.1): **0.58 % [0.14, 1.23]** with 10 000 resamples of whole pages, and 0.33 % [0.11, 0.61] without the sideways source page (`python -m bench.page_interval`). For v4.1 the same kind of interval was 0.50 % [0.11, 1.14] (`reports/FINAL_REPORT.md`). The pages that flip are hard in recognisable ways: black halftone bands, near-empty pages, logo-dominated pages and, before the Fourier tilt, number tables whose long segments mislead a line detector (§6).
+| | flips | accepted flips | accepted errors of 5-45° | sent to review % | ≤ 1° % | ≤ 0.5° % |
+|---|---|---|---|---|---|---|
+| v4.5 | 64 | 6 | 6 | 2.27 | 94.5 | 88.5 |
+| the changes to the pipeline, classifier v4, no closer look | 29 | 4 | 3 | 2.02 | 95.2 | 89.4 |
+| ... and the closer look of PP-LCNet | 21 | 2 | 3 | 1.43 | 95.3 | 89.5 |
+| now: classifier v5, closer look of both, review below 0.95 | **10** | 2 | 3 | **0.67** | 95.5 | 89.6 |
 
-**Where it is weakest.** Receipts photographed by phone (narrow, blurred, a hand in the frame) flip in 2.7 % of cases (24 of 900; 23 of them go to review, one is accepted), and 7.6 % of all receipt cases are reviewed; DocLayNet's title and figure pages flip in 3.1 %. For such material raise `review_confidence`: on the 6291-case dump of §11, at 0.95 the external pools send 7.2 % of pages to review and accept 2 flips in 2700, at 0.98 14.6 % and none (in the v4.4 run the review share at 0.95 is 7.1 %).
+The last step corrected 15 flips and caused 4 (exact sign test over cases p = 0.02). It was chosen among six variants on these cases and on those of the next row, so it was checked again on cases and pages not used for the choice (`reports/orient_v5_2026_12.txt`):
+
+| other cases | cases | flips before / now | accepted | sent to review % |
+|---|---|---|---|---|
+| the pools without `az`, `invoices` and `tobacco_cert`, other seeds | 3600 | 14 / 15 | 4 / 4 | 2.39 / 1.06 |
+| run after the choice: 600 new `rvl_heldout` pages, 300 new DocLayNet pages, CORD and DocLayNet in new renderings | 4500 | 35 / **13** | 10 / 4 | 2.40 / 1.38 |
+
+"Before" is the classifier v4 with PP-LCNet's closer look. The gain in flips is therefore clear on two of the three sets and absent on the third; only 44 to 58 % of the reviews remain on all of them. The new DocLayNet pages had a part in choosing the training epoch, no more.
+
+Hand-held mode, measured with v4.4 and not repeated (`quad_tilt`, a quadrant plus up to ±25°, 2400 primary-pool cases): flips 0.42 % [0.23, 0.77] (case-level interval), 6 accepted, ≤ 1° 95.5 %, review 1.2 % (`reports/FINAL_TABLES_v4_4_quadtilt.md`; the v4.3.0 code gave 0.46 %).
+
+**Page-level honesty.** The 3600 cases are rotations of 659 distinct pages and the flips sit on very few of them (here 13 flips on 4 pages, 4 on 3 pages without the sideways source page: `reports/page_interval_2026_12.txt`). The honest interval for the primary-pool flip rate is therefore the page-cluster one, not the case-level interval above (§4.1): **0.36 % [0.03, 0.94]** with 10 000 resamples of whole pages, and 0.11 % [0.00, 0.27] without the sideways source page (`python -m bench.page_interval`). The pages that flip are hard in recognisable ways: black halftone bands, near-empty pages, logo-dominated pages and, before the Fourier tilt, number tables whose long segments mislead a line detector (§6).
+
+**Where it is weakest.** DocLayNet's title and figure pages flip in 0.7 % of cases (6 of 900 on 4 pages, 1 accepted); one of them, a cover with little more than a logo, is wrong at every level and close to the review limit. A cheque with a dense printed pattern (`certified_invoice_019`) is wrong in 2 of 9 cases and accepted once. Receipts photographed by phone no longer flip here (0 of 900), but their fine angle is the least certain. For such material raise `review_confidence`: at 0.98 the external pools send 8.0 % of pages to review and accept no flip in 2700.
 
 ## 6.2 The review threshold
 
-Confidence is the posterior of the chosen quadrant, and the rule is one threshold on it (chapter 2.8). On the 6291-case dump that chose the threshold:
+Confidence is the posterior of the chosen quadrant, and the rule is one threshold on it (chapter 2.8). On the 6291 cases of 6.1 without the sideways page:
 
 | `review_confidence` | primary pools: review % / accepted flips | external pools: review % / accepted flips |
 |---|---|---|
-| 0.90 (default) | 1.1 / 0 | 3.8 / 6 |
-| 0.95 | 2.6 / 0 | 7.2 / 2 |
-| 0.98 | 6.4 / 0 | 14.6 / 0 |
+| 0.90 (default up to v4.5) | 0.3 / 2 | 0.6 / 4 |
+| 0.95 (default) | 0.4 / 1 | 1.0 / 1 |
+| 0.98 | 3.8 / 0 | 8.0 / 0 |
 
-The dump leaves out the one source page that is itself sideways (`certified_invoice_030`); in the full benchmark that page adds 9 accepted flips, which are correct predictions of a sideways page (`reports/FINAL_TABLES_v4_4.md`). The rule replaced one that added a line-count term and let every page with 80 or more lines skip review; on out-of-domain pages the new rule accepts 6 flips where the old accepted 10, with 3.8 % review instead of 9.7 %. On the primary pools the gain is small and not proven (a hand-held check showed no change). A learned review score (logistic regression on nine features) cut the accepted flips from 13 to 3 at the old rule's review rate in page-grouped cross-validation (`reports/calibrate_e2.txt`); it was not adopted because the parameter-free rule needs no fitting, and the two were not compared at an equal review rate. The threshold was fitted on the same cases that appear in one table; independent checks are in the next sections (§11).
+The default moved from 0.90 to 0.95 together with the classifier v5: with both classifiers reading the parts, fewer pages are unsure, and at 0.90 the few mistakes left would more often be accepted (6 against 2 before). 0.95 was chosen on these cases and checked on the 4500 others of 6.1. Before that, 0.90 had been chosen on an earlier run of the same cases (v4.3: 1.1 / 0 and 3.8 / 6 at 0.90). The sideways source page (`certified_invoice_030`) adds 9 accepted flips to the full benchmark, which are correct predictions. The rule replaced one that added a line-count term and let every page with 80 or more lines skip review; on out-of-domain pages the new rule accepts 6 flips where the old accepted 10, with 3.8 % review instead of 9.7 %. On the primary pools the gain is small and not proven (a hand-held check showed no change). A learned review score (logistic regression on nine features) cut the accepted flips from 13 to 3 at the old rule's review rate in page-grouped cross-validation (`reports/calibrate_e2.txt`); it was not adopted because the parameter-free rule needs no fitting, and the two were not compared at an equal review rate. The threshold was fitted on the same cases that appear in one table; independent checks are in the next sections (§11).
 
 ## 6.3 Fine angle
 
-* **Against the nominal angle**, ≤ 1° in 88.2-100.0 % of cases over the seven pools (az 100.0, ext_doclaynet 96.9, tobacco_cert 96.2, invoices 94.8, ext_funsd 94.7, rvl_heldout 91.9, ext_cord 88.2); ≤ 0.5° in 77.4-100.0 % (`reports/FINAL_TABLES_v4_4.md`, all levels of each pool). Scans labelled upright are themselves 0.3-1° off, which caps the measurable rate: against each page's *own* measured skew (a consistency check: that reference is measured with the same Fourier method) the rate is 93.5-100.0 % per pool and level (12 cells of 200 cases: the four primary pools, FUNSD and DocLayNet, levels `scan` and `photo_hard`; `reports/skew_check_v4_4.txt`, §4.5).
+* **Against the angle of the text**, ≤ 1° in az 100.0, ext_doclaynet 99.3, ext_funsd 97.9, invoices 97.7, rvl_heldout 97.3, tobacco_cert 97.2 and ext_cord 73.4 % of the cases; ≤ 0.5° in 91.1-100.0 %, ext_cord 50.1 % (`reports/FINAL_TABLES_2026_12.md`, all levels of each pool). Until v4.5 this book scored against the *applied* rotation, which called some right answers wrong (scans that are 0.3-1° off, two pages that are 5-7° off) and hid wrong ones: the receipts of CORD fell from 88.2 % to 71.4 % with the same v4.4 answers. Their own angle is only known to about 0.5°, and in some of these photographs the Fourier tilt follows the edge of the paper or the picture instead of the text.
 * **Fourier against Hough** (§10, same cases, paired): ≤ 1° rose from 90.2 % to 93.8 % and errors > 5° fell from 95 to 51 in 2800 cases; the Fourier estimate was better by more than 0.25° in 668 cases and worse in 117; the analysis got 7-8 ms faster.
 * **DISE-2021** (an independent public skew data set; 600 of its pages with skew up to ±45°; `reports/dise_eval_v4_3.txt`): median error 0.07°, ≤ 1° in 94.3 %, errors > 5° in 34 pages, all of them wrong quadrants; the predecessor C8+L reached 84.0 % and 70 errors.
 * **Textbook deskew** (`cv2.minAreaRect`, as in tutorials) reaches 83.5 % within 1° on clean simulated scans, 11 % on simulated hard photos, and 12 % with a median error of 4.4° on real SmartDoc frames; it cannot tell 0° from 90°, 180° or 270° at all (§19).
@@ -46,15 +64,21 @@ The dump leaves out the one source page that is itself sideways (`certified_invo
 
 | 926 frames | median error | ≤ 1° | flips | review | accepted flips |
 |---|---|---|---|---|---|
-| whole frame (the page covers a median 12 % of the frame), docangle | 1.37° | 42.9 % | 6.4 % | 23.9 % | 1 |
-| whole frame, `doc_crop=True` | **0.44°** | **73.1 %** | **3.9 %** | 13.5 % | **0** |
-| page cut out with the true corners (a perfect detector) | 0.40° | 76.3 % | 1.5 % | 6.7 % | 1 |
+| whole frame (the page covers a median 12 % of the frame), docangle | **0.43°** | **73.8 %** | **2.7 %** | **9.0 %** | **1** |
+| whole frame, classifier v4 (closer look of PP-LCNet only, review below 0.90) | 0.44° | 73.2 % | 2.9 % | 11.2 % | 1 |
+| whole frame, v4, `close_up_weight=0` | 0.44° | 72.8 % | 4.4 % | 12.3 % | 0 |
+| whole frame, v4, `doc_crop=False` | 1.36° | 43.2 % | 4.9 % | 19.8 % | 4 |
+| whole frame, v4.5 | 1.37° | 42.9 % | 6.4 % | 23.9 % | 1 |
+| page cut out with the true corners (a perfect detector) | 0.40° | 75.9 % | 0.6 % | 4.9 % | 0 |
+| ... same, classifier v4 | 0.40° | 75.9 % | 1.4 % | 5.7 % | 1 |
 | ... same, v4.1 Hough fine tilt | 0.72° | 61.0 % | 2.9 % | 13.7 % | 2 |
 | ... same, predecessor C8+L | 0.80° | 57.2 % | 7.9 % | 0 % | 73 |
 
-(1) On a real camera the Fourier tilt is better than Hough only when the page is cut out (420 cases, `reports/benchmark/RESULTS.md`: within 1° 76.7 % against 64.8 %, error above 5° 4.8 % against 11.9 %); on the whole frame the within-1° rate and the median error reverse (46.4 % against 56.4 %; 1.19° against 0.77°) while the share of errors above 5° stays lower for Fourier (15.2 % against 18.6 %). On simulated photos the Fourier tilt was better (paragraph above). (2) With the same angles the new review rule reviewed 6.7 % of the cut-out frames and 23.9 % of the whole frames against 12.2 % and 33.0 % for the old rule, and accepted 1 flip against 2 and 17 (`reports/smartdoc_eval_crop.txt` and `reports/smartdoc_eval.txt`; both taken before the v4.3.1 line-count fix, the angles of the old and the new rule are identical in them). (3) docangle's flips are almost all caught by review; the predecessor's never. (4) A page that lies small on a desk costs accuracy; the opt-in `doc_crop` finder recovers about 90 % of the within-1° gain a perfect finder would give but only about half of the reduction in flips (6.4 % to 3.9 % against 1.5 % for a perfect finder), and on documents that were held out when its parameters were chosen (the odd-numbered half: ≤ 1° 44.3 % to 73.3 %, flips 5.4 % to 3.9 %). It moves a few angles of pages that fill the whole image, so it stays off by default (accuracy guard on 400 photo cases: worse by more than 0.25° in 4 cases, better in 1).
+(1) Measured with v4.4: on a real camera the Fourier tilt is better than Hough only when the page is cut out (420 cases, `reports/benchmark/RESULTS.md`: within 1° 76.7 % against 64.8 %, error above 5° 4.8 % against 11.9 %); on the whole frame the within-1° rate and the median error reverse (46.4 % against 56.4 %; 1.19° against 0.77°) while the share of errors above 5° stays lower for Fourier (15.2 % against 18.6 %). On simulated photos the Fourier tilt was better (paragraph above). (2) With the same angles the new review rule reviewed 6.7 % of the cut-out frames and 23.9 % of the whole frames against 12.2 % and 33.0 % for the old rule, and accepted 1 flip against 2 and 17 (`reports/smartdoc_eval_crop.txt` and `reports/smartdoc_eval.txt`; both taken before the v4.3.1 line-count fix, the angles of the old and the new rule are identical in them). (3) docangle's flips are almost all caught by review; the predecessor's never. (4) A page that lies small on a desk costs accuracy; the document finder recovers about 90 % of the within-1° gain a perfect finder would give, but only a little more than half of the reduction in flips. Its parameters were chosen on the documents with an even number; on the others the share within 1° rises from 44.3 to 73.5 % and the flips fall from 5.4 to 3.9 %. (5) v4.4 with `doc_crop=True` had 3.9 % flips and 13.5 % review. The new regressor rule (section 2.7) gives up five of these frames, all reviewed, for the large gain on document pages.
 
-The perfect-detector rows were measured again with the code of this version (`reports/smartdoc_eval_crop_v4_4.txt`); the earlier file `reports/smartdoc_eval_crop.txt` was taken before the line-count fix of v4.3.1 and showed 2.7 % flips for docangle. The predecessor row is the old measurement (its code did not change).
+On 1000 other frames of the same clips, run after the classifier had been chosen, the flips fell from 33 to 21 (whole frame; reviews 11.5 to 8.5 %, accepted 0 and 2) and stayed at 8 on the cut-out page (reviews 6.2 to 4.9 %, none accepted; `reports/orient_v5_2026_12.txt`). The rows marked v4 were measured before the classifier v5 on the same frames.
+
+The rows of docangle are measured with the current code (`reports/smartdoc_eval_2026_12.txt`, `reports/smartdoc_eval_crop_2026_12.txt`), v4.5 on the same frames. The Hough and predecessor rows are the old measurements.
 
 Caveat: 30 English documents at low resolution (the long side of the page is a median 597 px, 5th to 95th percentile 453 to 781, in the frames used: `reports/smartdoc_page_size.txt`); page-edge ground truth.
 
@@ -72,7 +96,7 @@ The stages listed in the table were removed or reduced in turn, offline, from a 
 | PP-LCNet, 2 views | 50 | 5 | non-inferior (a speed option) |
 | regressor override off | 25 | 5 | neutral for accepted flips (kept) |
 
-The regressor is kept only because it is neutral; without it the displayed angle is better on the simulated pools and worse on whole SmartDoc frames.
+The ablation was run on the v4.3 pipeline, with the classifier v4. It showed that the regressor made the shown angle worse on document pages and better on camera frames; since then it overrides only when it sees another page axis (section 2.7). On cases not used to choose that rule: 2700 page renderings 23 flips (always overriding 50, no regressor 20), 506 camera frames 24 (22 and 35).
 
 ## 6.6 Multi-page consensus (opt-in, §13)
 

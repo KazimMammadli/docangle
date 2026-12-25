@@ -9,7 +9,7 @@ pip install -e ".[pdf]"      # + pypdfium2 for PDF input
 pip install -e ".[dev]"      # + pytest, ruff
 ```
 
-Python 3.10 or newer, CPU only (a GPU path exists, [section 9.6](#96-gpu)). Install from the repository: the models are read from `models/` (checksums and provenance in `models/manifest.json`; see [`models/README.md`](../models/README.md) for how to obtain them if your copy does not contain the weights); set `DOCANGLE_MODELS_DIR` to use another folder. A missing model is an error (`ModelNotFoundError`), never a silent guess. The 360° regressor is optional: it is needed only while `use_regressor_fallback` is on (the default), or with `too_few_lines_angle="regressor"` or `fine_estimator="hough"`; with `PipelineConfig(use_regressor_fallback=False)` the pipeline runs without it (its effect is chapter 6.5). The own classifier can be switched off knowingly with `orient_weight=0` (far less accurate, chapter 6.5).
+Python 3.10 or newer, CPU only (a GPU path exists, [section 9.6](#96-gpu)). Install from the repository: the models are read from `models/` (checksums and provenance in `models/manifest.json`; see [`models/README.md`](../models/README.md) for how to obtain them if your copy does not contain the weights); set `DOCANGLE_MODELS_DIR` to use another folder. A missing model is an error (`ModelNotFoundError`), never a silent guess. The 360° regressor is optional: it is needed only while `use_regressor_fallback` is on (the default); with `PipelineConfig(use_regressor_fallback=False)` the pipeline runs without it (its effect is chapter 6.5). The own classifier can be switched off knowingly with `orient_weight=0` (far less accurate, chapter 6.5).
 
 ## 9.2 Python
 
@@ -44,12 +44,10 @@ Angles are counter-clockwise positive in [-180, 180]; to straighten a page rotat
 | `IMAGE_TOO_SMALL` | the short side is under 64 px | `angle=None`, review |
 | `NO_CONTENT` | the grey-level standard deviation of the analysis canvas is below 2 (blank page) | `angle=None`, review |
 | `UNREADABLE` | the input could not be read (batch, job and command line) | `angle=None`, review |
-| `TOO_FEW_LINES` | fewer than 8 Hough lines: a page without text | confidence 0.40, always reviewed; the angle is the classifier's (`too_few_lines_angle`; with `fine_estimator="hough"` it is the regressor's) |
+| `TOO_FEW_LINES` | fewer than 8 Hough lines: a page without text | confidence 0.40, always reviewed; the angle is the classifier's |
 | `LOW_LCNET_SCORE` | the fused posterior of the quadrant (both classifiers together, not PP-LCNet alone) is below 0.60 | no penalty of its own; the page is reviewed because the confidence is below 0.60 |
-| `REGRESSOR_OVERRIDE` | the 360° regressor was asked, differed by more than 45° and overrode the quadrant | confidence −0.30 |
-| `AMBIGUOUS_QUADRANT` | only with `ambiguity_flag=True` and the regressor off: the fallback trigger fired, the page is only flagged | confidence −0.30 |
-| `LARGE_RESIDUAL` | the second-pass Hough residual is above 3° (that pass runs rarely in the default mode) | confidence −0.15 |
-| `LARGE_FINE_DISAGREEMENT` | only with `fft_alarm_deg > 0` (default 0, off) and the Fourier estimator: Hough and Fourier tilt differ by more than that | confidence −0.15 |
+| `REGRESSOR_OVERRIDE` | the 360° regressor was asked, differed by more than 45°, after refinement also by 5° or more in the tilt itself, and replaced the angle | confidence −0.30 |
+| `AMBIGUOUS_QUADRANT` | the quadrant is doubtful: the regressor disagreed with it but not with the tilt of the page, so the classifiers' answer stays (or `ambiguity_flag=True` with the regressor off) | confidence −0.30 |
 | `JOB_CONSENSUS` | multi-page consensus changed the quadrant of a page whose own posterior did not outweigh the other pages | angle changed |
 | `JOB_DISAGREE` | a confident page contradicts a nearly unanimous job | kept, reviewed |
 
@@ -57,23 +55,23 @@ Angles are counter-clockwise positive in [-180, 180]; to straighten a page rotat
 
 ```bash
 python -m docangle page.jpg                         # one line per page: file, angle, confidence, quality, reasons
-python -m docangle scans/ --json                    # JSON lines for a folder (images; PDFs only page 0 unless --page all); --threads defaults to min(4, CPUs)
+python -m docangle scans/ --json                    # JSON lines for a folder (images; of a PDF or multi-page TIFF only page 0 unless --page all; a note on stderr says so and names skipped files such as HEIC); --threads defaults to min(4, CPUs)
 python -m docangle page.jpg -o upright.jpg          # also write the straightened image
-python -m docangle job.pdf --page all --json        # every PDF page (0-based number or 'all')
+python -m docangle job.pdf --page all --json        # every page of a PDF or TIFF (0-based number or 'all')
 python -m docangle job.pdf --page all --consensus   # pages of one PDF are one job (see 9.7)
 python -m docangle job.pdf --pdf-fast               # JPEG fast path for scanned PDFs (opt-in, see chapter 8)
 ```
 
-With `-o`, one page writes the file you name; several pages (a folder, `--page all`) write into a directory of that name, which is created: images keep their file names and a PDF page becomes `<stem>_p<N>.png`. Output is streamed in input order. For batches the CLI switches to lean CPU settings automatically (`--no-lean` turns that off).
+With `-o`, one page writes the file you name; several pages (a folder, `--page all`) write into a directory of that name, which is created: images keep their file names and a page of a PDF or multi-page TIFF becomes `<stem>_p<N>.png`. Output is streamed in input order. For batches the CLI switches to lean CPU settings automatically (`--no-lean` turns that off).
 
 ## 9.4 The review workflow
 
 docangle's contract is: *trust `needs_review == False`, look at the rest.* A practical set-up:
 
 1. Run the pipeline over the incoming pages.
-2. Pages with `needs_review == False` go straight on. In the simulated benchmark these contain 0 real flips in 3600 cases on the main pools and 6 in 2700 on the external pools (chapter 6).
-3. Pages with `needs_review == True` (0.7 % of simulated clean scans of the primary pools, 1.1 % over scan and both photo levels; 7.6 % of simulated receipt photographs, mean over three levels) go to a person with the suggested angle pre-applied; `reasons` says why.
-4. Tune `PipelineConfig(review_confidence=...)`: 0.90 is the default; 0.95 doubles the review rate and removes most remaining accepted flips on out-of-domain material.
+2. Pages with `needs_review == False` go straight on. In the simulated benchmark these contain 1 real flip in 3600 cases on the main pools and 1 in 2700 on the external pools (chapter 6).
+3. Pages with `needs_review == True` (0.4 % of the pages of the primary pools, 1.4 % of simulated receipt photographs, 9 % of whole camera frames) go to a person with the suggested angle pre-applied; `reasons` says why.
+4. Tune `PipelineConfig(review_confidence=...)`: 0.95 is the default; 0.98 sends about eight times as many pages to review and accepted no flip on the main benchmark (chapter 6.2).
 5. **Measure on your own pages before trusting any of this.** Without labels: `python -m tools.first_look photos/ --out out/` compares candidates, turns every photo by three known angles to check that the answer moves by exactly that, and writes numbered contact sheets of the straightened results, so a person can list the pages that are not upright in seconds. With labels (drag along one text line per photo in a browser): `python tools/label_server.py photos/ --out labels.jsonl`, then `python -m bench.eval_labeled photos/ labels.jsonl`. Keep half of the labelled pages untouched; never tune on the photos you report.
 
 ## 9.5 PDFs and the straightened image
@@ -93,13 +91,14 @@ Identical results, about twice as fast per page and half the CPU (chapter 8). If
 
 | option | what for | where measured |
 |---|---|---|
-| `review_confidence` (0.90) | stricter or looser review | chapter 6.2 |
-| `doc_crop=True` | photos where the page lies small on a desk | chapter 6.4 |
+| `review_confidence` (0.95) | stricter or looser review | chapter 6.2 |
+| `doc_crop=False` | never look for a small page on a desk (saves about 3 ms when every page fills its image) | chapter 6.4 |
+| `close_up_weight=0.0` | unclear pages without the closer look at four parts of the page (saves about 50 ms on those pages, one in 20) | chapter 11.1 |
+| `early_exit_score=2.0` | always run all classifier views, not only on the pages that are unclear at first | chapter 11.1 |
 | `predict_pdf(path)` / CLI `--consensus` | the pages of one scan job share their orientation: unsure pages follow the others, a confident outlier is reviewed. It needs at least 3 pages that have a quadrant posterior (blank, `TOO_FEW_LINES` and unreadable pages do not count); with fewer the results are returned unchanged. `eps` (0.05) is the assumed chance that one page's vote is wrong | chapter 6.6 |
 | `pdf_fast_path=True` / `--pdf-fast` | faster scanned PDFs | chapter 8.3 |
 | `ort_provider="cuda"` | GPU | chapter 8.4 |
 | `orient_rots=(0,)`, `lcnet_rots=(0, 2)` | faster profiles | chapter 8.5 |
-| `fine_estimator="hough"` | the v4.1 fine tilt | chapter 6.3 |
 
 The complete list is [appendix A](appendix-a-config.md).
 
@@ -120,4 +119,5 @@ Chapter 7 describes what it does and what it gained on the test pages. To use yo
 | `ImageReadError` on a PDF | PDFium could not open or render the page; the batch calls return `UNREADABLE` for that page and continue |
 | angle is off by exactly 90° or 180° on a page | the page is probably in the review queue; check `needs_review` and `reasons` |
 | the angle differs slightly between `predict` and `correct` | decoding differs (grey decode against colour decode and conversion); borderline pages are not bit-stable across decode paths. Both apply the EXIF orientation, so a difference of 90° or more is a bug: please report it |
+| a forked worker process never ends | `predict` works after a `fork` (`multiprocessing`, preloaded servers), but ONNX Runtime itself can wait for its lost threads when such a child shuts its interpreter down normally (`multiprocessing` children are not affected). Use the `spawn` start method, or load docangle only inside the worker |
 | 6 GB GPU out of memory with an OCR | the straightened canvas of a 45° page doubles in area; crop the white border before the OCR (`tools/ocr_pipeline.py` does) |

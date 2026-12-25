@@ -15,11 +15,11 @@ A **case** is one source page, turned by a known angle and optionally degraded l
 
 | pool | pages | what | trained on by docangle's own classifier? |
 |---|---|---|---|
-| `az` | 100 | born-digital Azerbaijani pages (exact ground truth) | not trained on (private, not redistributable); part of the dump on which the review threshold 0.90 was chosen |
+| `az` | 100 | born-digital Azerbaijani pages (exact ground truth) | not trained on (private, not redistributable); part of the cases on which the review threshold was chosen |
 | `invoices` | 100 | RVL-CDIP invoices (contains one source page that is itself sideways) | same data family, other pages |
 | `tobacco_cert` | 159 | Tobacco test pages believed upright, filtered with models the pipeline uses (biased to easy pages) | same data family, other pages |
 | `rvl_heldout` | 300 | RVL-CDIP invoices, audited, split by page; shares layouts with training invoices (optimistic) | same data family, other pages |
-| `ext_funsd` | 199 | scanned forms | not trained on; part of the dump on which the review threshold 0.90 was chosen |
+| `ext_funsd` | 199 | scanned forms | not trained on; part of the cases on which the review threshold was chosen |
 | `ext_doclaynet` | 300 | born-digital report and manual pages | same data family (DocLayNet pages), disjoint pages |
 | `ext_cord` | 200 | receipts photographed by phone (CORD test + validation) | same data family (CORD train), disjoint pages |
 | SmartDoc 2015 CH1 | 926 frames from 150 clips | **real** phone video frames of 30 English documents on 5 backgrounds, with the page corners | not trained on; it informed three decisions: the `TOO_FEW_LINES` gate, keeping the regressor, and the `doc_crop` area limit (chapter 11) |
@@ -36,11 +36,11 @@ The rows marked "same data family" are in-domain for docangle's classifier and o
 
 ## 4.4 Statistics
 
-* **Intervals resample pages (or video clips), not cases.** The 3600 simulated cases of the main benchmark are rotations of only 659 distinct pages; the 21 flips of the v4.4 run sat on 9 of them (`reports/page_interval_v4_4.txt`). Treating cases as independent makes the interval much narrower than it should be (0.38-0.89 % at case level against 0.14-1.23 % over pages for the same flip rate); the honest interval is the page-cluster bootstrap (whole pages resampled, 95 %).
+* **Intervals resample pages (or video clips), not cases.** The 3600 simulated cases of the main benchmark are rotations of only 659 distinct pages; the 13 flips of the current run sit on 4 of them (`reports/page_interval_2026_12.txt`). Treating cases as independent makes the interval much narrower than it should be (0.38-0.89 % at case level against 0.14-1.23 % over pages for the same flip rate); the honest interval is the page-cluster bootstrap (whole pages resampled, 95 %).
 * **The comparison of chapter 5 uses a Wilson interval on pages instead.** Its error rates are close to zero, where a bootstrap over pages misbehaves: with no error it collapses to [0, 0], and with one error it is narrower than the honest bound for no error. The interval is the 95 % Wilson interval whose sample size is the number of *pages* (or video clips), each page counted by its share of wrong cases; this is conservative, because the turned or degraded copies of a page are more alike than independent cases would be.
 * **Comparisons are paired.** Two candidates are compared on the same cases; the table lists how many cases only one of them got right, and a paired difference with a page-cluster interval is used for decisions.
 * **Equal review rate.** Accepted flips are compared at the review rate of the default, because a method that sends more pages to a human trivially has fewer accepted flips.
-* **No tuning on reported data.** The single threshold of the review rule (0.90) was chosen on a dump of 6291 cases that overlaps the first rows of one table; the text of every affected table says so. Independent checks (quad_tilt, SmartDoc, DISE-2021) were run after the choice.
+* **No tuning on reported data.** The single threshold of the review rule was chosen on cases that one table also reports (0.90 up to v4.5 on a dump of 6291 cases, 0.95 with the classifier v5 on the main benchmark); the text of every affected table says so. Independent checks (for 0.90 quad_tilt, SmartDoc and DISE-2021; for 0.95 the 4500 cases and 1000 camera frames of chapter 6.1 and 6.4) were run after the choice.
 
 ## 4.5 Traps found on the way (and handled)
 
@@ -49,9 +49,17 @@ The rows marked "same data family" are in-domain for docangle's classifier and o
 | wrong "upright" labels | a model memorised sideways source pages; a correct prediction counted as a flip | audit every pool; report numbers with and without the known sideways page |
 | few distinct pages | intervals over cases were too tight | intervals over pages for the headline rates: a page bootstrap, and a Wilson interval on pages where error rates are near zero (chapter 5); tables that show case-level intervals say so |
 | in-sample threshold | the review threshold was tuned on cases that also appear in a table | say so; verify on independent data |
-| source skew | scans labelled "upright" are 0.3-1° off | measure each source page unrotated and score against nominal and own skew; report both |
+| source skew | scans labelled "upright" are 0.3-1° off | the benchmark adds each page's own skew to the applied angle (`bench/source_skew.json`, described below); `bench.skew_check` reports the variant measured with docangle itself |
 | label-less real data | no labelled phone photos of the target documents | `tools/first_look.py` (label-free checks, contact sheets), `tools/label_server.py` (labelling in a browser) |
 | speed changes that move accuracy | a faster variant changed 1 % of angles | `bench/guard.py`: accepted only if ≥ 99 % of angles move by ≤ 0.05°, flips are not higher beyond the interval overlap and the ≤ 1° rate is not lower |
+
+**How the source skew was measured** (`bench/source_skew.json`, 562 of the 1,258 distinct pages outside `az`; `az` pages are digital and measured 0.0°). Three sources, none of which is docangle's answer alone:
+
+* a person drew a line along the text on 99 CORD receipts;
+* a row-profile measurement on letter-sized ink (`tools/pick_skewed_pages.py profile_tilt`), which shares nothing with docangle, read every page. On scans it agrees with the Fourier tilt to a median of 0.05-0.07° (90 % within 0.3°); on hand-labelled receipts it is a median of 0.45° from the person's line;
+* pages where the readings disagreed were straightened by each candidate, ruled with horizontal lines and settled by eye (by the AI assistant that ran this review, not by a person).
+
+A receipt counts with the mean of line and profile when they are within 1°. Otherwise it is curved or creased, its own lines point in different directions, and the entry is `null`: the page still counts for flips and review, not for the fine-angle rates. Unlisted pages measured within 0.25° and count as straight. Receipt angles are therefore only good to about 0.5°; read the CORD ≤ 0.5° rate with that in mind.
 
 ## 4.6 What this protocol cannot show
 

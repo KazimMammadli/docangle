@@ -1,0 +1,31 @@
+120 simulated photo pages (photo_easy, 6 pools), original sizes median 2029 px long side
+
+STAGES (single caller thread; ms per page; median / mean / p95). The two classifiers run concurrently inside _coarse; Hough runs in a thread.
+  fourier tilt (512 px)                    4.01   4.08   4.67   (n=120)
+  straighten (rotate_image_expanded)       0.54   0.56   0.75   (n=120)
+  pp-lcnet views (resize+rot)              0.20   0.22   0.36   (n=150)
+  pp-lcnet blob (LUT)                      0.57   0.60   0.76   (n=150)
+  pp-lcnet onnx run (4 views)              4.56   4.86   6.35   (n=150)
+  own views (resize 320+rot+norm)          2.31   2.33   3.84   (n=150)
+  own onnx run (2 views)                   6.65   7.96  14.51   (n=150)
+  classifiers total (_coarse)              9.58  13.21  15.36   (n=120)
+  hough line count (thread)                6.49   7.66  12.86   (n=120)
+  analyze() wall total                    19.74  24.01  38.79
+  analyze() process CPU time (all threads) 158.30 170.83 232.26
+  resize to 1000 px canvas (INTER_AREA)    1.04 mean over 119 larger pages
+
+THREAD SCALING (fresh pipeline, predict on in-memory gray pages, 2 passes over all pages):
+  1 caller threads:   41.5 pages/s  (x1.00)  CPU  172.1 ms per page, machine cores used ~ 7.1  [peak RSS so far 1576 MB]
+  2 caller threads:   57.0 pages/s  (x1.37)  CPU  162.2 ms per page, machine cores used ~ 9.2  [peak RSS so far 1576 MB]
+  4 caller threads:   65.3 pages/s  (x1.57)  CPU  172.4 ms per page, machine cores used ~11.3  [peak RSS so far 1576 MB]
+  6 caller threads:   65.6 pages/s  (x1.58)  CPU  182.4 ms per page, machine cores used ~12.0  [peak RSS so far 1576 MB]
+  8 caller threads:   65.6 pages/s  (x1.58)  CPU  183.0 ms per page, machine cores used ~12.0  [peak RSS so far 1576 MB]
+
+START-UP (fresh python processes, median of 3; the page is the first simulated page of the list above, written as a PNG):
+  python + import docangle                           110.2 ms
+  pipeline object (no sessions yet)                    7.9 ms
+  first predict (creates 2-3 sessions) on a page      90.0 ms |    20.4 ms   (first | second predict)
+  CLI one image, wall (python -m docangle page.png)   287.3 ms
+  ONNX session creation: PP-LCNet                     62.3 ms
+  ONNX session creation: own classifier v5            82.9 ms
+  ONNX session creation: regressor                    75.8 ms

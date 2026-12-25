@@ -19,7 +19,7 @@ upright, r = get_pipeline().correct("page.jpg") # the original image, rotated up
 ```
 
 * **An angle, a confidence and a review flag.** A page turned upside down is worse than a page that is a degree off, so every result carries the posterior of its quadrant and `needs_review`; send flagged pages to a person instead of trusting a guess.
-* **Fast and local.** A median of 35 to 45 ms per page on a laptop CPU including decoding the file, less on a GPU; no network access (numbers and sources below).
+* **Fast and local.** A median of 18 to 27 ms per page on a laptop CPU including decoding the file, less on a GPU. Pages never leave the machine; the only network access is the one-time model download of a `pip` install (numbers and sources below).
 * **Measured, not claimed.** Every number below comes from a command in this repository; the chapters give an interval wherever one was computed, and the weak spots are listed up front. The whole record is a book: **[docs/index.md](docs/index.md)**.
 
 ## Why it exists
@@ -36,21 +36,21 @@ docangle combines the two halves into one answer in [-180°, 180°] and adds a f
 
 | | |
 |---|---|
-| wrong quadrant, simulated pages turned by any angle (3600 cases) | **0.58 %** on the four primary pools; none of them accepted by the review rule on pages whose source is itself upright. The three external pools (2700 cases): 1.93 %, 6 accepted |
+| wrong quadrant, simulated pages turned by any angle (3600 cases) | **0.36 %** on the four primary pools (0.11 % without one page that is sideways in its source, 1 case accepted). The three external pools (2700 cases): 0.22 %, 1 accepted |
 | exact quarter turns of clean pages (700 cases, 7 pools) | **0 wrong** |
-| real phone camera (SmartDoc, 30 English documents) | page cut out: Fourier tilt within 1° 76.7 % against Hough 64.8 % (420 frames); whole frames the other way round (46.4 % against 56.4 %, same 420 frames); with the opt-in page finder, whole frames within 1° 42.9 % to 73.1 % (926 frames) |
+| real phone camera (SmartDoc, 926 frames of 30 English documents, the page covers about 12 % of the picture) | tilt within 1° in 73.8 %, wrong quadrant in 2.7 %, one of these 25 frames accepted; with the page cut out by hand 75.9 % and 0.6 % |
 | effect on OCR (12 Azerbaijani pages, 3 engines) | OCR alone 33-68 % word F1 (mean over nine angles), **with docangle 97-99 %** (the level of a perfectly straightened page) |
-| speed | median 35-45 ms per page for a JPEG file on a CPU (`reports/latency_files_v4_4.txt`, repeat run in `_repeat.txt`); GPU: 16.8 ms against 38.6 ms CPU for in-memory pages in a separate environment (`reports/gpu_ab.txt`); a 100-page synthetic JPEG-scan PDF in 2.7 s with the opt-in JPEG fast path (6.9 s without it; 6.6 s for a Flate-compressed scan PDF, which the fast path does not take) |
-| review | 0.7 % of simulated clean scans of the primary pools (1.1 % over scan and both photo levels), 3.8 % of the mixed external pages, 7.6 % of simulated receipt photographs (mean of the levels scan 6.7 %, photo_easy 5.3 %, photo_hard 10.7 %) go to review |
+| speed | median 18-27 ms per page for a JPEG file on a CPU (`reports/latency_files_2026_12.txt`), 20 ms for simulated phone photos already in memory; GPU: 16.8 ms against 38.6 ms CPU for in-memory pages in a separate environment (`reports/gpu_ab.txt`); a 100-page synthetic JPEG-scan PDF in 2.7 s with the opt-in JPEG fast path (6.9 s without it; 6.6 s for a Flate-compressed scan PDF, which the fast path does not take) |
+| review | 0.4 % of the pages of the primary pools, 1.0 % of the mixed external pages, 1.4 % of simulated receipt photographs, 9.0 % of whole camera frames go to review |
 
-**Weak spots, stated up front.** There is no labelled set of real phone photos of the intended documents yet; photographic conditions are simulated and the only real camera footage is SmartDoc (30 English documents; the CORD receipts are turned and degraded by simulation). Receipts photographed by phone flip in 2.7 % of cases (most are reviewed). [Chapter 10](docs/10-limitations.md) has the full list.
+**Weak spots, stated up front.** There is no labelled set of real phone photos of the intended documents yet; photographic conditions are simulated and the only real camera footage is SmartDoc (30 English documents; the CORD receipts are turned and degraded by simulation). Title and figure pages flip in 0.7 % of cases (most are reviewed), and the fine tilt of photographed receipts is within 1° in only 73 %. [Chapter 10](docs/10-limitations.md) has the full list.
 
 ## Where it works, and where it was not tested
 
 | | |
 |---|---|
 | **measured** | printed Latin-script pages: English-language scans and forms (Tobacco3482, RVL-CDIP invoices, FUNSD), report and manual pages (DocLayNet), receipts photographed by phone (CORD), born-digital Azerbaijani pages, and real phone video of 30 English documents (SmartDoc); as images, simulated photographs and PDF pages |
-| **weaker** | narrow receipts, pages that are mostly a picture, and photos where the page is small in the frame (use `doc_crop=True`); see the weak spots above |
+| **weaker** | narrow receipts, pages that are mostly a picture, and photos where the page is small in the frame; see the weak spots above |
 | **not tested: do not assume it works** | Arabic-script and other right-to-left text, Cyrillic, CJK, Indic scripts, handwriting, curved or strongly keystoned pages. A page with fewer than 8 detected text lines is always sent to review (`TOO_FEW_LINES`), whatever its script |
 
 If your documents fall in the last row, measure first: [chapter 9.4](docs/09-usage.md) shows how to check docangle on a sample of your own pages.
@@ -79,7 +79,7 @@ pip install docangle            # numpy, opencv-python-headless, onnxruntime
 pip install "docangle[pdf]"     # + pypdfium2 for PDF input
 ```
 
-The first call downloads the three pipeline models (36.0 MB) from the [Release](https://github.com/KazimMammadli/docangle/releases/tag/v4.4.0), verifies their SHA-256 and keeps them in `~/.cache/docangle/`. From a clone (`pip install -e .`) the models in `models/` are used and nothing is downloaded.
+The first call downloads the three pipeline models (36.0 MB) from the [Release](https://github.com/KazimMammadli/docangle/releases/tag/v5.0.0), verifies their SHA-256 and keeps them in `~/.cache/docangle/`. From a clone (`pip install -e .`) the models in `models/` are used and nothing is downloaded.
 
 Tests and checks (the same as continuous integration):
 
@@ -138,7 +138,7 @@ flowchart TD
     style Q fill:transparent,stroke:#9370DB
 ```
 
-Dashed: side paths (the rare fallback; the line count only feeds the review flag). `needs_review` is set when the confidence is below 0.90, the page has fewer than 8 text lines, or it is blank or unreadable.
+Dashed: side paths (the rare fallback; the line count only feeds the review flag). `needs_review` is set when the confidence is below 0.95, the page has fewer than 8 text lines, or it is blank or unreadable.
 
 Chapter 2 gives the formulas and the reasons, chapter 11 every idea that was tried and rejected.
 

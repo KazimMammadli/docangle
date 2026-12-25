@@ -13,24 +13,25 @@ import numpy as np
 
 from .consensus import apply_job_consensus
 from .errors import DocAngleError, ImageReadError
-from .pipeline import PipelineConfig, Result, get_pipeline
+from .pipeline import PipelineConfig, Result, get_pipeline, page_count
 
 _EXT = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp", ".pdf")
 
 
 def _jobs(paths, page):
-    """Expand inputs to (label, path, page_index); a PDF yields one job per requested page."""
+    """Expand inputs to (label, path, page_index or None); a PDF or a multi-page TIFF yields one job per requested page."""
     jobs = []
     for p in paths:
-        if p.lower().endswith(".pdf"):
-            from .pdf import pdf_page_count
-            try:
-                pages = range(pdf_page_count(p)) if page == "all" else [int(page)]
-            except ImageReadError:                      # a damaged PDF becomes one UNREADABLE row, the others still run
-                pages = [0]
-            jobs += [(f"{p}#{k + 1}", p, k) for k in pages]
-        else:
-            jobs.append((p, p, 0))
+        try:
+            n = page_count(p)
+        except ImageReadError:                          # a damaged PDF becomes one UNREADABLE row, the others still run
+            n = 1
+        if n == 1 and not p.lower().endswith(".pdf"):
+            jobs.append((p, p, None))
+            continue
+        jobs += [(f"{p}#{k + 1}", p, k) for k in (range(n) if page == "all" else [int(page)])]
+        if page != "all" and n > 1:
+            print(f"note: {p} has {n} pages, only page {int(page) + 1} is read; use --page all for every page", file=sys.stderr)
     return jobs
 
 
@@ -41,13 +42,13 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true", help="print one JSON object per page")
     ap.add_argument("--threads", type=int, default=0,
                     help="parallel pages (default 0 = automatic: min(4, CPU count); 1 = sequential). PDF pages are rendered one at a time (PDFium is not thread-safe), the analysis runs in parallel")
-    ap.add_argument("--page", default="0", help="PDF page, 0-based, or 'all' (default 0)")
+    ap.add_argument("--page", default="0", help="page of a PDF or a multi-page TIFF, 0-based, or 'all' (default 0)")
     ap.add_argument("--no-lean", action="store_true", help="batch mode: keep ONNX Runtime thread spinning and OpenCV's own threads (default for batches: lean)")
     ap.add_argument("--pdf-fast", action="store_true",
                     help="scanned PDF pages: take the page's single JPEG directly instead of rendering it (faster; unusual pages fall back to rendering; "
                          "experimental, see reports/FINAL_REPORT.md section 17)")
     ap.add_argument("--consensus", action="store_true",
-                    help="treat the pages of one PDF, and the images of one directory, as one scan job: unsure pages follow the "
+                    help="treat the pages of one PDF or TIFF, and the images of one directory, as one scan job: unsure pages follow the "
                          "others, odd pages are sent to review (do not use for unrelated photos)")
     args = ap.parse_args(argv)
     if args.page != "all" and not args.page.isdigit():
@@ -59,7 +60,12 @@ def main(argv=None) -> int:
         args.threads = max(1, min(4, os.cpu_count() or 1))
     try:
         if os.path.isdir(args.input):
-            paths = sorted(p for p in glob.glob(os.path.join(args.input, "*")) if p.lower().endswith(_EXT))
+            files = sorted(p for p in glob.glob(os.path.join(args.input, "*")) if os.path.isfile(p))
+            paths = [p for p in files if p.lower().endswith(_EXT)]
+            skipped = [os.path.basename(p) for p in files if not p.lower().endswith(_EXT)]
+            if skipped:
+                print(f"note: {len(skipped)} file(s) of an unsupported type skipped: {', '.join(skipped[:5])}{', ...' if len(skipped) > 5 else ''}"
+                      + (" (convert HEIC photos to JPEG first)" if any(s.lower().endswith((".heic", ".heif")) for s in skipped) else ""), file=sys.stderr)
         elif os.path.isfile(args.input):
             paths = [args.input]
         else:
@@ -70,6 +76,19 @@ def main(argv=None) -> int:
             return 2
         jobs = _jobs(paths, args.page)
         to_dir = len(jobs) > 1 or args.page == "all" or os.path.isdir(args.input)     # several pages possible: -o is a directory
+
+        def target(path, page) -> str:
+            if not to_dir:
+                return args.output
+            name = os.path.basename(path)
+            return os.path.join(args.output, name if page is None else f"{os.path.splitext(name)[0]}_p{page + 1}.png")
+
+        if args.output:
+            for _, path, page in jobs:
+                dst = target(path, page)
+                if os.path.exists(dst) and os.path.samefile(dst, path):
+                    print(f"error: -o would overwrite the input {path}; choose another name or folder", file=sys.stderr)
+                    return 2
         if args.output and to_dir:
             os.makedirs(args.output, exist_ok=True)
         parallel = args.threads > 1 and len(jobs) > 1
@@ -84,9 +103,9 @@ def main(argv=None) -> int:
             _, path, page = job
             try:
                 if args.output and not args.consensus:
-                    img, res = pipe.correct(path, page=page)
+                    img, res = pipe.correct(path, page=page or 0)
                     return res, img
-                return pipe.predict(path, page=page), None
+                return pipe.predict(path, page=page or 0), None
             except ImageReadError:
                 return Result(angle=None, confidence=0.0, quality="UNDETERMINED", needs_review=True,
                               reasons=["UNREADABLE"]), None
@@ -100,12 +119,7 @@ def main(argv=None) -> int:
                 flag = "  [REVIEW]" if r.needs_review else ""
                 print(f"{label}\t{a}\tconf={r.confidence:.2f}\t{r.quality}{flag}\t{','.join(r.reasons)}", flush=True)
             if args.output and img is not None:
-                if not to_dir:
-                    dst = args.output
-                else:
-                    stem, ext = os.path.splitext(os.path.basename(path))
-                    dst = os.path.join(args.output, f"{stem}_p{page + 1}.png" if ext.lower() == ".pdf"
-                                       else os.path.basename(path))
+                dst = target(path, page)
                 if img.dtype == np.uint16 and not dst.lower().endswith((".png", ".tif", ".tiff")):
                     img = (img >> 8).astype(np.uint8)          # JPEG and most formats are 8-bit; OpenCV would saturate, not scale
                 try:
@@ -139,15 +153,15 @@ def main(argv=None) -> int:
         else:
             outs = [one(j) for j in jobs]
         groups = {}
-        for k, (_, path, _) in enumerate(jobs):
-            groups.setdefault(path if path.lower().endswith(".pdf") else os.path.dirname(os.path.abspath(path)), []).append(k)
+        for k, (_, path, page) in enumerate(jobs):
+            groups.setdefault(path if page is not None else os.path.dirname(os.path.abspath(path)), []).append(k)
         for ks in groups.values():
             for k, r in zip(ks, apply_job_consensus([outs[k][0] for k in ks], cfg)):
                 outs[k] = (r, None)
         for k, job in enumerate(jobs):
             r, img = outs[k]
             if args.output and r.angle is not None:
-                img = pipe.render_upright(job[1], r.angle, page=job[2])
+                img = pipe.render_upright(job[1], r.angle, page=job[2] or 0)
             if emit(job, r, img):
                 return 1
         return 0

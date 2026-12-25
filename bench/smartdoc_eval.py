@@ -1,6 +1,6 @@
 """Real phone footage: SmartDoc 2015 challenge 1 frames (CC-BY 4.0, data/external/smartdoc/frames).
 
-  python -m bench.smartdoc_eval --every 25 --candidates docangle docangle_hough legacy_v1 [--rot90] --out reports/smartdoc_eval.txt
+  python -m bench.smartdoc_eval --every 25 --candidates docangle docangle_nocrop [--rot90] --out reports/smartdoc_eval.txt
 
 150 video clips of 30 documents (datasheet, letter, magazine, paper, patent, tax) filmed with a phone on 5 backgrounds; every frame has the
 document's four corners. GT angle = direction of the document's top/bottom edges (mean of tl->tr and bl->br), CCW positive in our convention.
@@ -36,7 +36,7 @@ def gt_angle(r):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--every", type=int, default=25)
-    ap.add_argument("--candidates", nargs="+", default=["docangle", "docangle_hough", "legacy_v1"], choices=list(REGISTRY))
+    ap.add_argument("--candidates", nargs="+", default=["docangle"], choices=list(REGISTRY))
     ap.add_argument("--rot90", action="store_true")
     ap.add_argument("--crop", type=float, default=None, help="crop to the document corners + this margin (fraction of the long side), as a perfect document detector would")
     ap.add_argument("--docs", choices=["all", "even", "odd"], default="all", help="only the documents with an even / odd model_id (docangle/docrop.py was tuned on the even ones)")

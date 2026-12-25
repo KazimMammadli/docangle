@@ -44,26 +44,22 @@ def legacy(tag="archive-production-versions", path="production_versions/v1_c8_la
     return run, {"legacy": "predecessor C8+L (kept outside this repository)"}
 
 
+V4 = os.path.join(ROOT, "models", "orient_cls_v4.onnx")          # the own classifier up to v4.5
+
 REGISTRY = {
     "docangle": lambda: docangle(),
+    "docangle_v45": lambda: docangle(orient_onnx_path=V4, review_confidence=0.90, early_exit_score=2.0, close_up_weight=0.0, doc_crop=False, override_axis_gap=0.0),   # the default of v4.4 / v4.5
+    "docangle_nocloseup": lambda: docangle(close_up_weight=0.0),                     # unsure pages without the closer look
+    "docangle_allviews": lambda: docangle(early_exit_score=2.0, close_up_weight=0.0),                      # every page gets all classifier views
     "docangle_full": lambda: docangle(lcnet_crops=("center", "full"), orient_rots=(0, 1, 2, 3)),
-    "docangle_legacyaxis": lambda: docangle(fine_estimator="hough", axis_estimator="median"),
-    "docangle_nospec": lambda: docangle(fine_estimator="hough", speculative_pass2=False),
-    "docangle_s3": lambda: docangle(fine_estimator="hough", pass1_strips=3),
     "docangle_w800": lambda: docangle(working_max_dim=800),
-    "docangle_p1_800": lambda: docangle(fine_estimator="hough", pass1_max_dim=800),
-    "docangle_conflegacy": lambda: docangle(confidence_model="legacy", review_confidence=0.70, high_confidence=0.85),   # v4.2.0 confidence rule
-    "docangle_tflreg": lambda: docangle(too_few_lines_angle="regressor"),     # v4.3 behaviour for TOO_FEW_LINES pages
-    "docangle_hough": lambda: docangle(fine_estimator="hough", confidence_model="legacy", review_confidence=0.70, high_confidence=0.85),       # v4.1.0 default (Hough pass 1 + pass 2)
-    "docangle_fft": lambda: docangle(fine_estimator="fft"),           # same as the default since v4.2
-    "docangle_fft_alarm": lambda: docangle(fine_estimator="fft", fft_alarm_deg=3.0),   # rejected: fires on correct pages
     "docangle_noreg_flag": lambda: docangle(use_regressor_fallback=False, ambiguity_flag=True),   # no regressor, model-free ambiguity flag
     "docangle_ownonly": lambda: docangle(lcnet_weight=0.0),                          # PP-LCNet not run (our classifier decides the quadrant)
     "docangle_min": lambda: docangle(lcnet_weight=0.0, orient_rots=(0,)),            # minimal: Fourier + our classifier, 1 view
     "docangle_lean": lambda: docangle(ort_spinning=False),                           # batch mode: ONNX threads do not spin
-    "docangle_int8": lambda: docangle(orient_onnx_path=os.path.join(ROOT, "models", "experimental", "orient_cls_v4.int8.onnx"),
+    "docangle_int8": lambda: docangle(orient_onnx_path=os.path.join(ROOT, "models", "experimental", "orient_cls_v5.int8.onnx"),
                                       lcnet_onnx_path=os.path.join(ROOT, "models", "experimental", "pp_lcnet_doc_ori.int8.onnx")),   # static int8 classifiers (bench/quantize_models.py)
-    "docangle_crop": lambda: docangle(doc_crop=True),                                # find the document in a photo with much background first (docangle/docrop.py)
+    "docangle_nocrop": lambda: docangle(doc_crop=False),                                # without the search for the document in a photo with much background (docangle/docrop.py)
     "docangle_crop35": lambda: docangle(doc_crop=True, doc_crop_max_area=0.35),
     "docangle_crop60": lambda: docangle(doc_crop=True, doc_crop_max_area=0.60),
     "docangle_cuda": lambda: docangle(ort_provider="cuda"),                          # the three ONNX models on the GPU (needs onnxruntime-gpu)
@@ -71,7 +67,6 @@ REGISTRY = {
     "docangle_lc2": lambda: docangle(lcnet_rots=(0, 2)),
     "docangle_lc2or1": lambda: docangle(lcnet_rots=(0, 2), orient_rots=(0,)),
     "docangle_noreg": lambda: docangle(use_regressor_fallback=False),
-    "docangle_notta": lambda: docangle(lcnet_tta=False),
-    "docangle_fast": lambda: docangle(fine_estimator="hough", skip_pass2=True, working_max_dim=800, lcnet_tta=False),
+    "docangle_notta": lambda: docangle(lcnet_rots=(0,)),
     "legacy_v1": lambda: legacy(),
 }

@@ -11,38 +11,24 @@
 | field | type | default | meaning |
 |---|---|---|---|
 | `working_max_dim` | `int` | `1000` | — |
-| `pass1_strips` | `int` | `1` | Hough pass 1 in this many parallel horizontal bands (1 = one call; Hough estimator only) |
-| `pass1_max_dim` | `int` | `1000` | Hough pass 1 runs on at most this long side (<= working_max_dim) |
-| `fine_estimator` | `str` | `"fft"` | fine tilt: "fft" (Fourier radial projection, no pass 2; Hough then runs concurrently only for the line count) or "hough" (v4.1: Hough pass 1 + pass 2) |
 | `fft_size` | `int` | `512` | canvas of the Fourier estimate |
-| `fft_alarm_deg` | `float` | `0.0` | fft mode: /Hough - Fourier/ (mod 90) above this lowers the confidence; 0 = off |
 
 **Fallback rules**
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `boundary_slope_threshold` | `float` | `25.0` | /hough slope/ above this -> near the +-45 ambiguity |
+| `boundary_slope_threshold` | `float` | `25.0` | /tilt/ above this -> near the +-45 ambiguity |
 | `lcnet_score_threshold` | `float` | `0.88` | ... and fused score below this -> ask the regressor |
 | `lcnet_hard_floor` | `float` | `0.60` | fused score (both classifiers) below this always asks the regressor |
 | `disagree_threshold` | `float` | `45.0` | regressor overrides only if it differs by more |
+| `override_axis_gap` | `float` | `5.0` | ... and only if its tilt (modulo 90) is at least this far from the Fourier tilt: a different axis means the Fourier tilt followed the background; on the same axis the classifiers are right far more often (0 = v4.5) |
 | `min_lines` | `int` | `8` | fewer Hough lines -> text-less page path |
-| `axis_estimator` | `str` | `"circular"` | pass-1 line-angle estimator: "circular" or "median" (see axis_angle) |
 
 **Hough / edge settings**
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `adaptive_canny` | `bool` | `True` | — |
 | `margin_fraction` | `float` | `0.025` | ignore edges this close to the border |
-
-**Pass 2**
-
-| field | type | default | meaning |
-|---|---|---|---|
-| `skip_pass2` | `bool` | `False` | speed mode; default favours accuracy |
-| `skip_pass2_min_lines` | `int` | `20` | — |
-| `skip_pass2_min_score` | `float` | `0.85` | — |
-| `skip_pass2_max_slope` | `float` | `32.0` | — |
 
 **Input gates**
 
@@ -55,11 +41,9 @@
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `confidence_model` | `str` | `"posterior"` | "posterior": quadrant posterior minus a fallback penalty (v4.3.0); "legacy": 0.55*posterior + 0.45*min(1, lines/80) (v4.1-4.2; use review 0.70 / high 0.85) |
-| `fallback_penalty` | `float` | `0.30` | posterior mode: subtracted when the regressor overrode the classifiers |
+| `fallback_penalty` | `float` | `0.30` | subtracted when the regressor overrode the classifiers |
 | `high_confidence` | `float` | `0.97` | — |
-| `review_confidence` | `float` | `0.90` | below this -> needs_review |
-| `large_residual_deg` | `float` | `3.0` | pass-2 residual above this is suspicious |
+| `review_confidence` | `float` | `0.95` | below this -> needs_review |
 
 **Coarse classifier**
 
@@ -71,23 +55,21 @@
 | `orient_onnx_path` | `Optional[str]` | `None` | — |
 | `use_regressor_fallback` | `bool` | `True` | — |
 | `ambiguity_flag` | `bool` | `False` | model-free: when the fallback TRIGGER fires (low posterior, or tilt near +-45 and posterior < 0.88) but the regressor is off, only flag the page (fallback_triggered, penalty, reason AMBIGUOUS_QUADRANT) |
-| `too_few_lines_angle` | `str` | `"classifier"` | angle reported for TOO_FEW_LINES pages (always reviewed): "classifier" = Fourier tilt + classifier quadrant (v4.3.1), "regressor" = the 360-degree regressor (v4.3) |
 | `lcnet_rots` | `Tuple[int, ...]` | `(0, 1, 2, 3)` | which 90-degree rotations PP-LCNet votes over |
 | `lcnet_crops` | `Tuple[str, ...]` | `("center",)` | "center" (PP-LCNet standard crop) and/or "full" (whole page squashed) |
 | `orient_rots` | `Tuple[int, ...]` | `(0, 2)` | rotations our classifier votes over (0 and 180 decide flips) |
+| `early_exit_score` | `float` | `0.95` | a first vote over every second PP-LCNet rotation and one of our classifier decides alone when its score reaches this (about 19 of 20 pages); otherwise all rotations above vote. > 1 = always all of them |
+| `close_up_weight` | `float` | `1.0` | in that second vote both classifiers also read four overlapping parts (60 % x 60 %) of the page, whose text is larger in their small input; weight of the parts' mean log-posterior, 0 = off |
 | `pdf_long_side` | `int` | `1400` | PDF pages are rendered to this long side (px) before analysis |
 | `reduced_jpeg_decode` | `bool` | `True` | decode big JPEG files at 1/2..1/8 scale (analysis uses <= working_max_dim px) |
 | `pdf_fast_path` | `bool` | `False` | predict(): take a scanned page's single JPEG directly instead of rendering it (docangle/pdf_fast.py, opt-in; DOCANGLE_PDF_FAST=0 disables it; unusual pages always fall back to rendering) |
-| `doc_crop` | `bool` | `False` | photos that show the page small on a desk: find the document first and analyse only that part (docangle/docrop.py, model-free, ~3 ms; the angle is the angle of the whole image). Experimental, see reports/FINAL_REPORT.md section 22 |
+| `doc_crop` | `bool` | `True` | photos that show the page small on a desk: find the document first and analyse only that part (docangle/docrop.py, model-free, ~3 ms; the angle is the angle of the whole image). If the answer on that part is unsure and the one on the whole image is not, the latter counts |
 | `doc_crop_max_area` | `float` | `0.25` | the document region counts only if it covers less than this share of the image (a page that fills the frame is left alone; 0.25 = tuned on SmartDoc, where pages cover a median 11.7 % of the frame, 5th-95th percentile 7.2-16.2 %; 0.6 also touches normal pages) |
-| `lcnet_tta` | `bool` | `True` | vote over the rotations in lcnet_rots (default 4 x the centre crop); False = a single view |
 
 **Runtime**
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `parallel_classifiers` | `bool` | `True` | run PP-LCNet and our classifier concurrently (ORT releases the GIL) |
-| `speculative_pass2` | `bool` | `True` | run the pass-2 Hough on the straightened page WHILE the classifiers run |
 | `ort_provider` | `str` | `"cpu"` | "cpu" (default) or "cuda": run the three ONNX models on the GPU (needs onnxruntime-gpu; the Fourier / Hough / resize parts stay on the CPU). Experimental, see reports/FINAL_REPORT.md |
 | `ort_spinning` | `bool` | `True` | False: idle ONNX Runtime threads sleep instead of busy-waiting (identical results; together with OpenCV on one thread 29-35 % less CPU in batches, reports/cpu_knobs.txt; the CLI uses both for batches) |
 | `ort_intra_threads` | `int` | `2` | ONNX Runtime threads of PP-LCNet and of the regressor |
@@ -108,11 +90,9 @@
 | `quality` | `str` | `—` | HIGH_CONFIDENCE / MEDIUM_CONFIDENCE / NEEDS_HUMAN_REVIEW / UNDETERMINED |
 | `needs_review` | `bool` | `—` | — |
 | `reasons` | `List[str]` | `field(default_factory=list)` | — |
-| `num_lines` | `int` | `0` | — |
+| `num_lines` | `int` | `0` | straight segments found; often of one part of the page only: the search stops once there are enough for a page with text |
 | `lcnet_score` | `Optional[float]` | `None` | — |
-| `fine_tilt` | `Optional[float]` | `None` | fine tilt used to straighten the page (Fourier; Hough in v4.1 mode), degrees |
+| `fine_tilt` | `Optional[float]` | `None` | Fourier tilt used to straighten the page, degrees |
 | `fallback_triggered` | `bool` | `False` | — |
-| `pass2_skipped` | `bool` | `False` | — |
-| `residual` | `Optional[float]` | `None` | pass-2 residual slope, degrees |
 | `posterior` | `Optional[List[float]]` | `None` | fused posterior over the 4 clockwise classes (0, 90, 180, 270) of the straightened page |
 | `elapsed_ms` | `float` | `0.0` | — |

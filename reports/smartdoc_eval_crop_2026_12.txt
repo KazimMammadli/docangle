@@ -1,0 +1,19 @@
+SmartDoc frames: 926 (every 25th of 150 clips), rot90=False, crop=0.08; error = circular difference to the page-edge GT
+docangle             n=926 median  0.40 deg | <=1  75.9 % <=2  85.5 % <=5  93.6 % | flips(>45)   6 (0.6 %) | review  4.9 % accepted flips 0 | ms 182
+   docangle by type datasheet n=163 <=2  88.3 % flips 0
+   docangle by type letter    n=156 <=2  84.6 % flips 0
+   docangle by type magazine  n=157 <=2  84.7 % flips 1
+   docangle by type paper     n=151 <=2  84.8 % flips 1
+   docangle by type patent    n=150 <=2  84.7 % flips 4
+   docangle by type tax       n=149 <=2  85.9 % flips 0
+(ms: Kaggle CPU, three jobs side by side)
+
+With the own classifier v4 (close-up by PP-LCNet only, review below 0.90; ms: laptop):
+docangle             n=926 median  0.40 deg | <=1  75.9 % <=2  85.3 % <=5  93.2 % | flips(>45)  13 (1.4 %) | review  5.7 % accepted flips 1 | ms 25
+docangle_nocloseup   n=926 median  0.40 deg | <=1  75.7 % <=2  85.1 % <=5  93.0 % | flips(>45)  16 (1.7 %) | review  6.5 % accepted flips 1 | ms 23
+   docangle by type datasheet n=163 <=2  88.3 % flips 0
+   docangle by type letter    n=156 <=2  84.6 % flips 1
+   docangle by type magazine  n=157 <=2  82.8 % flips 7
+   docangle by type paper     n=151 <=2  84.8 % flips 3
+   docangle by type patent    n=150 <=2  85.3 % flips 2
+   docangle by type tax       n=149 <=2  85.9 % flips 0

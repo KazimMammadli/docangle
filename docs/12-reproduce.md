@@ -36,7 +36,7 @@ The commands below name the pools of the original runs. `az` and `invoices` are 
 | page-level interval of the flip rate (6.1, 4.4) | `python -m bench.page_interval reports/bench_mytag.json --pools az invoices tobacco_cert rvl_heldout` | seconds |
 | fine angle against source skew (6.3) | `python -m bench.skew_check --datasets az invoices tobacco_cert rvl_heldout ext_funsd ext_doclaynet --levels scan photo_hard --n 100 --seeds 2` | 10 min |
 | DISE-2021 (6.3) | `python -m bench.dise_eval 600` | 1 min |
-| SmartDoc (6.4) | `python -m bench.smartdoc_eval --every 25 --candidates docangle docangle_crop` (add `--crop 0.08` for the perfect-detector reference, `--docs odd` for the held-out half; `reports/smartdoc_eval_crop_v4_4.txt` is the perfect-detector run of this version) | 2-4 min |
+| SmartDoc (6.4) | `python -m bench.smartdoc_eval --every 25 --candidates docangle docangle_nocrop` (add `--crop 0.08` for the perfect-detector reference, `--docs odd` for the held-out half; `reports/smartdoc_eval_crop_2026_12.txt` is the perfect-detector run of this version) | 2-4 min |
 | ablation (6.5) | `python -m bench.views_dump ...`, then `python -m bench.ablate views.json` | 30 min dump, seconds to ablate |
 | multi-page consensus (6.6) | `python -m bench.consensus_eval --out reports/consensus_eval.txt` | 3 min |
 | accuracy guard for any change | `python -m bench.guard --base docangle --variants <candidate> --datasets tobacco_cert rvl_heldout ext_funsd --levels scan photo_hard --n 100` | 5-15 min |
@@ -48,14 +48,14 @@ Candidates are named in `bench/candidates.py`. The stored raw results of the run
 
 | table | command |
 |---|---|
-| stage costs, thread scaling, start-up (8.1, 8.2) | `python -m bench.profile_stages --pages 120 --out reports/profile_stages_v4_4.txt` |
-| latency of one call on a JPEG file (8.1) | `python -m bench.latency_files > reports/latency_files_v4_4.txt` |
+| stage costs, thread scaling, start-up (8.1, 8.2) | `python -m bench.profile_stages --pages 120 --out reports/profile_stages_2026_12.txt` |
+| latency of one call on a JPEG file (8.1) | `python -m bench.latency_files > reports/latency_files_2026_12.txt` |
 | CPU settings (8.2) | `python -m bench.cpu_knobs --pages 100 --out reports/cpu_knobs.txt` |
 | speed profiles (8.5) | `python -m bench.timing_ab --candidates docangle docangle_or1 docangle_lc2or1 docangle_ownonly docangle_min --pages 300 --reps 3 --workers 4` |
 | GPU (8.4) | `python -m bench.gpu_ab --pages 120 --out reports/gpu_ab.txt` in an environment with `onnxruntime-gpu` |
 | PDF fast path (8.3) | `python -m bench.pdf_equiv --pools az invoices --levels scan photo_hard --n 40 --out reports/pdf_equiv.txt` |
 
-Time such things on an otherwise idle machine and on mains power: a laptop on battery power-saves the CPU and its timings are not comparable. The speed numbers of chapters 5 and 8 were taken with a desktop session running, the files named `_v4_4` (`profile_stages`, `latency_files`) on mains power with the machine otherwise idle.
+Time such things on an otherwise idle machine and on mains power: a laptop on battery power-saves the CPU and its timings are not comparable. The speed numbers of chapters 5 and 8 were taken with a desktop session running, the files named `_v4_4` and `_2026_12` (`profile_stages`, `latency_files`) on mains power with the machine otherwise idle.
 
 ## 12.5 The comparison with other open-source tools (chapter 5)
 
@@ -96,15 +96,17 @@ They read the 12 private Azerbaijani pages; substitute your own pages and ground
 ## 12.7 Retraining the own classifier
 
 ```bash
-python -m src.prep_external training          # CORD and DocLayNet training pools (about 4 GB peak)
-python -m src.train_orientation --epochs 12 --samples 12000 --lr 3e-4 --init models/orient_cls_v3.pt \
-    --train-pools real_train:0.15,synth_train:0.15,rvl_inv_train:0.25,cord_train:0.25,doclaynet_train:0.20 \
-    --val-pools real_val:0.2,synth_val:0.1,rvl_inv_val:0.3,cord_val:0.25,doclaynet_val:0.15 \
-    --select real_val,rvl_inv_val,cord_val,doclaynet_val --workers 4 --out models/orient_cls_v5
-python -m src.export_orientation models/orient_cls_v5.pt        # then compare with `docangle` using bench.run before adopting
+python -m src.prep_external training           # CORD and DocLayNet-small training pools (about 4 GB peak)
+python -m src.prep_external doclaynet_large    # about 8000 more pages (downloads 12 GB); skips every document of an evaluation pool
+python -m src.label_audit --drop reports/audit_doclaynet_large.json 'data/cache/doclaynet_large_train/*.png' 'data/cache/doclaynet_large_val/*.png'
+python -m src.train_orientation --epochs 18 --samples 24000 --lr 1e-3 --close-up 0.5 --pairs \
+    --train-pools real_train:0.15,synth_train:0.1,rvl_inv_train:0.2,cord_train:0.2,doclaynet_train:0.05,doclaynet_large_train:0.3 \
+    --val-pools real_val:0.2,synth_val:0.1,rvl_inv_val:0.2,cord_val:0.2,doclaynet_val:0.1,doclaynet_large_val:0.2 \
+    --select real_val,rvl_inv_val,cord_val,doclaynet_val,doclaynet_large_val --out models/orient_cls_v6
+python -m src.export_orientation models/orient_cls_v6.pt        # then compare with `docangle` using bench.run before adopting
 ```
 
-About 40 minutes on an RTX 3060 Laptop GPU. **Audit every pool for sideways pages first** (`src/label_audit.py`, `src/audit_external.py`; chapter 3.3). The recipe starts from an intermediate checkpoint (`orient_cls_v3.pt`) that is not part of the repository; start from `orient_cls_v4.pt` or from ImageNet weights and expect different numbers.
+About 65 minutes on a Kaggle T4 with 4 CPU cores (the cores that draw the samples are the limit, not the GPU); `--resume` continues a stopped run. This is the run of `orient_cls_v5`; before it, the pages listed in `reports/orient_v5_excluded_pages.json` were removed from the pools. **Audit every pool for sideways pages first** (`src/label_audit.py`, `src/audit_external.py`; chapter 3.3) and check it against the evaluation pools (`src.prep_external.check_leaks`).
 
 ## 12.8 Checking a claim
 

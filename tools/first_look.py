@@ -9,7 +9,7 @@ Writes to --out:
   index.csv          sheet number -> file name, so a person can note the wrong ones in seconds
 
 Checks without labels:
-  * agreement between candidates (docangle, docangle_hough): same quadrant? angles within 1 degree?
+  * agreement between candidates (docangle, docangle_nocrop): same quadrant? angles within 1 degree?
   * rotation consistency of docangle: every photo is turned by three known angles; the angle must change by exactly that
     (a stability test: it does not say the first answer is right, but a method that fails it cannot be right)
   * needs_review rate and reasons
@@ -55,7 +55,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("photo_dir")
     ap.add_argument("--out", default="reports/first_look")
-    ap.add_argument("--candidates", nargs="+", default=["docangle", "docangle_hough"], choices=list(REGISTRY), help="legacy_v1 needs the predecessor pipeline, which is not part of this repository")
+    ap.add_argument("--candidates", nargs="+", default=["docangle", "docangle_nocrop"], choices=list(REGISTRY), help="legacy_v1 needs the predecessor pipeline, which is not part of this repository")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     files = sorted(p for p in glob.glob(os.path.join(a.photo_dir, "*")) if p.lower().endswith(EXT))

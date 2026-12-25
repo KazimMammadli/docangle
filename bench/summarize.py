@@ -33,9 +33,11 @@ def pooled(results, pools, levels=None):
         a = acc[c]
         a["n"] += n
         a["flip"] += _k(s["flip"], n)
-        a["le1"] += _k(s["le1"], n)
-        a["le05"] += _k(s["le05"], n)
-        a["gt5"] += _k(100.0 - s["le2"], n) if "le2" in s else 0
+        m = s.get("n_fine", n)          # cases with a truth exact to a degree
+        a["n_fine"] += m
+        a["le1"] += _k(s["le1"], m)
+        a["le05"] += _k(s["le05"], m)
+        a["gt5"] += _k(100.0 - s["le2"], m) if "le2" in s else 0
         a["review"] += _k(s["review_rate"], n)
         a["acc_flip"] += s.get("accepted_flip_n", 0)
         a["ms"] += s["ms_mean"] * n
@@ -60,7 +62,7 @@ def table(title, acc, order):
         a = acc[c]
         n = a["n"]
         out.append(f"| {c} | {int(n)} | {fmt_ci(a['flip'], n)} | {fmt_ci(a['flip'] - a['bad_src_flip'], n)} | "
-                   f"{100.0 * a['acc_flip'] / n:.2f} ({int(a['acc_flip'])}) | {100.0 * a['le1'] / n:.1f} | {100.0 * a['le05'] / n:.1f} | "
+                   f"{100.0 * a['acc_flip'] / n:.2f} ({int(a['acc_flip'])}) | {100.0 * a['le1'] / a['n_fine']:.1f} | {100.0 * a['le05'] / a['n_fine']:.1f} | "
                    f"{100.0 * a['review'] / n:.1f} | {a['ms'] / n:.0f} |")
     return "\n".join(out) + "\n"
 

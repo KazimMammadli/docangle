@@ -44,7 +44,7 @@ def dump(a):
                 r = pipe.predict(img)
                 ms = (time.perf_counter() - t0) * 1000.0
                 recs.append(dict(ds=ds, lv=lv, file=f.split("/")[-1], gt=gt, angle=r.angle, conf=r.confidence,
-                                 review=r.needs_review, reasons=r.reasons, resid=r.residual, lines=r.num_lines, ms=ms))
+                                 review=r.needs_review, reasons=r.reasons, lines=r.num_lines, ms=ms))
             print("dumped", ds, lv, flush=True)
     json.dump(recs, open(a.out, "w"))
     print("wrote", a.out, len(recs), "cases")

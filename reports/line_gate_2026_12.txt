@@ -1,0 +1,20 @@
+The line search of the TOO_FEW_LINES gate: the whole page (before) against the sixth of the page with most edges first (now), December 2026
+
+Both searches (`_hough_lines(work)` and `_hough_lines(work, 8)`) ran on the same 1000 px canvas of every image, and also on the canvas of the part
+that the document finder cuts out. "Changed" = one of them finds fewer than 8 segments and the other does not.
+
+set                                                        images  canvases  fewer than 8 before  changed  whole page searched as well
+main benchmark (7 pools x 3 levels x 300) and SmartDoc       7226      8497                  125        2                        1193
+  (926 whole frames)
+89 pages without text (blank, pictures, figures), as they     356       381                   56        0                         130
+  are and at the 3 levels
+
+The two changed canvases are cut-out parts of simulated photos of text pages (photo_easy): the whole search found 0 and 2 segments, the search of one
+sixth 49 and 33. Before, the whole image was therefore analysed as well; now the answer comes from the cut-out part. Both answers are right and
+accepted: true angle 1.48, before 1.50, now 1.62; true angle 176.14, before 176.16, now 176.30 degrees.
+
+Milliseconds per call on a JPEG file (bench.latency_files, mean of 60 calls, two runs in turn with the old code, mains power):
+                                 before          now
+1 MP (about 1000 px)         33.2   33.2     18.2   18.1
+A4 at 300 dpi (3508 px)      42.5   42.4     27.3   27.5
+12 MP phone (4032 px)        42.5   42.4     26.8   26.7

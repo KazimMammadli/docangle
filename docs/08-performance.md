@@ -6,20 +6,22 @@ Measured on one laptop (AMD Ryzen 9 5980HX, 8 cores / 16 threads, 15 GB RAM, NVI
 
 | input (20 Azerbaijani test pages rescaled, JPEG quality 90, 3 passes) | **total per call, mean** | median | p95 |
 |---|---|---|---|
-| 1 MP JPEG (about 1000 px) | **35.0 ms** | 35.1 ms | 38.8 ms |
-| A4 at 300 dpi JPEG (3508 px) | **43.9 ms** | 43.7 ms | 49.1 ms |
-| 12 MP phone JPEG (4032 px) | **44.8 ms** | 44.6 ms | 48.3 ms |
+| 1 MP JPEG (about 1000 px) | **18.2 ms** | 18.1 ms | 19.7 ms |
+| A4 at 300 dpi JPEG (3508 px) | **27.3 ms** | 27.1 ms | 29.2 ms |
+| 12 MP phone JPEG (4032 px) | **26.8 ms** | 26.8 ms | 28.7 ms |
 
-Source: `reports/latency_files_v4_4.txt` (one call to `predict(path)` per file, models warm, 60 calls per row, laptop on mains power, checked before the run; a repeat run gave 35.2, 44.9 and 51.1 ms means, the last with a few slow calls (p95 85.2 ms): `reports/latency_files_v4_4_repeat.txt`). The time split between decoding and analysis was not measured separately this time. A PDF page is rendered first; see 8.3 for 100-page jobs.
+Source: `reports/latency_files_2026_12.txt` (one call to `predict(path)` per file, models warm, 60 calls per row, laptop on mains power). The code before the shorter line search, run in turn with this one, took 33.2, 42.5 and 42.5 ms, and v4.4 took 35.0, 43.9 and 44.8 ms. On these dense text pages the Hough line search, which runs beside the classifiers, was by far the longest branch (median 28 ms against 9.5 ms for the classifiers, 20 pages in memory), although it only has to tell a page with fewer than 8 lines from the others; it now stops when one sixth of the page has that many (chapter 11.5).
 
-Where the time goes (120 simulated photo pages of about 2029 px, one caller thread, median milliseconds, `reports/profile_stages_v4_4.txt`): Fourier tilt 4.5, straightening 0.6, PP-LCNet 10.2 for the 4 views plus 1.6 for views and input blob, own classifier 15.3 for the 2 views plus 3.0 for the views, Hough line count 15.4 in a parallel thread, resize to the 1000 px canvas 1.2 (mean). The two classifiers and the Hough count run concurrently: the classifiers take 18.8 ms and the whole analysis **26.9 ms** of wall time (mean 27.7, p95 34.3). The own classifier is the longest branch.
+Where the time goes (120 simulated photo pages of about 2029 px, one caller thread, median milliseconds, `reports/profile_stages_2026_12.txt`; v4.4 in brackets, `reports/profile_stages_v4_4.txt`): Fourier tilt 4.0 (4.5), straightening 0.5 (0.6), PP-LCNet 4.6 (10.2) plus 0.8 (1.6) for views and input blob, own classifier 6.7 (15.3) plus 2.3 (3.0) for the views, Hough line search 6.5 (15.4) in a parallel thread, resize to the 1000 px canvas 1.0 (1.2; mean). The two classifiers and the line search run concurrently: the classifiers take 9.6 ms (18.8) and the whole analysis **19.7 ms** (26.9) of wall time (mean 24.0, p95 38.8: a page that needs the full vote pays for both votes and for the closer look).
 
-Start-up (fresh process, median of 3): `import docangle` 80 ms, each ONNX session 70-86 ms (created lazily on first use), the first prediction 105.5 ms and the second 28.5 ms, the CLI for one image 0.27 s.
+The closer look of both classifiers costs about 50 ms (a full vote takes 79 instead of 27 ms on these pages; about 8 ms of it when only PP-LCNet looks), only on the pages that are unclear at first, about one in 20.
+
+Start-up (fresh process, median of 3): `import docangle` 110 ms, each ONNX session 62-83 ms (created lazily on first use), the first prediction 90.0 ms and the second 20.4 ms, the CLI for one image 0.29 s.
 
 ## 8.2 Many pages
 
-* **Throughput** with 4 caller threads: 46.6 pages/s against 35.7 with one (a factor of 1.30; 2 threads already give 44.8, more threads do not help because the pipeline already uses several cores per page; `reports/profile_stages_v4_4.txt`, in-memory pages).
-* **CPU use.** Idle ONNX and OpenCV threads busy-wait by default, so a page costs about 178 ms of process CPU time for 27 ms of wall time (`reports/profile_stages_v4_4.txt`). The CLI therefore switches, for batches, to lean settings (`ort_spinning=False`, OpenCV on one thread): **identical angles, confidences and review flags on all 96 pages tested**. CPU time per page fell from 186 to 86 ms with one caller (−54 %) and from 240 to 157 ms with four (−35 %) on 100 simulated pages (`reports/cpu_knobs.txt`); measured end to end on three batch inputs (3 alternating repeats each; results identical on 100, 100 and 176 pages) the total CPU time fell by 35 % (100-page JPEG scan PDF), 29 % (100 PNG pages) and 33 % (176-page text PDF). End-to-end wall time of the batches was unchanged on this 16-thread machine (`reports/FINAL_REPORT.md` §18), while the throughput of in-memory pages with four callers rose from 38.5 to 45.3 pages/s (`reports/cpu_knobs.txt`); on a machine with few cores, where the pipelines compete for cores, a throughput gain is plausible but was **not measured**. Single-page latency gets slower (28.8 to 35.9 ms) with OpenCV on one thread, so lean mode is for batches only.
+* **Throughput** with 4 caller threads: 65.3 pages/s against 41.5 with one (v4.4: 46.6 and 35.7); 2 threads already give 57.0, more than 4 do not help because the pipeline already uses several cores per page (`reports/profile_stages_2026_12.txt`, in-memory pages).
+* **CPU use.** (Measured with v4.4.) Idle ONNX and OpenCV threads busy-wait by default, so a page costs about 178 ms of process CPU time for 27 ms of wall time (`reports/profile_stages_v4_4.txt`). The CLI therefore switches, for batches, to lean settings (`ort_spinning=False`, OpenCV on one thread): **identical angles, confidences and review flags on all 96 pages tested**. CPU time per page fell from 186 to 86 ms with one caller (−54 %) and from 240 to 157 ms with four (−35 %) on 100 simulated pages (`reports/cpu_knobs.txt`); measured end to end on three batch inputs (3 alternating repeats each; results identical on 100, 100 and 176 pages) the total CPU time fell by 35 % (100-page JPEG scan PDF), 29 % (100 PNG pages) and 33 % (176-page text PDF). End-to-end wall time of the batches was unchanged on this 16-thread machine (`reports/FINAL_REPORT.md` §18), while the throughput of in-memory pages with four callers rose from 38.5 to 45.3 pages/s (`reports/cpu_knobs.txt`); on a machine with few cores, where the pipelines compete for cores, a throughput gain is plausible but was **not measured**. Single-page latency gets slower (28.8 to 35.9 ms) with OpenCV on one thread, so lean mode is for batches only.
 * **Memory**: the profiling process (several pipelines, up to 8 caller threads, 120 pages in two passes) peaked at 1576 MB resident; a single pipeline needs less, but it was not measured separately.
 
 ## 8.3 PDF
@@ -34,7 +36,7 @@ Start-up (fresh process, median of 3): `import docangle` 80 ms, each ONNX sessio
 
 ## 8.5 Speed profiles (opt-in)
 
-The default keeps every view that measurably helps accuracy. Faster profiles exist; their accuracy cost was measured on simulated pools and is within noise there but is **not proven on real photos**, so none is the default (times and throughput from `reports/FINAL_REPORT.md` §15, measured earlier on a busy desktop, load average about 7.5, so they are not comparable with 8.1):
+These profiles were measured when the default still ran every view on every page (v4.3). The default now does that only on the unclear pages, so most of their gain is already in it; they remain for pages where even the full vote should be small. Their accuracy cost is within noise on simulated pools but **not proven on real photos** (times and throughput from `reports/FINAL_REPORT.md` §15, on a busy desktop, load average about 7.5, so they are not comparable with 8.1):
 
 | profile | config | mean ms | pages/s (4 workers) | accepted flips at equal review rate |
 |---|---|---|---|---|
@@ -50,6 +52,6 @@ Removing PP-LCNet saves little per page because it runs in parallel with the lon
 
 ## 8.6 Sizing a deployment
 
-* One process analyses 36 pages per second with one caller thread and 44 to 47 with two or more (in-memory pages, `reports/profile_stages_v4_4.txt`), far more than any OCR downstream consumes: PaddleOCR on a GPU reads about one page per second, Tesseract one page per 1.8 s with one thread (`reports/ocr_pipeline_eval_tesseract.txt`: 1778 ms of OCR per page). Run docangle on the CPU, up to two pages ahead of the OCR (`tools/ocr_pipeline.py` does this); move it to the GPU only if the CPU is the bottleneck.
+* One process analyses 41 pages per second with one caller thread and 57 to 66 with two or more (in-memory pages, `reports/profile_stages_2026_12.txt`), far more than any OCR downstream consumes: PaddleOCR on a GPU reads about one page per second, Tesseract one page per 1.8 s with one thread (`reports/ocr_pipeline_eval_tesseract.txt`: 1778 ms of OCR per page). Run docangle on the CPU, up to two pages ahead of the OCR (`tools/ocr_pipeline.py` does this); move it to the GPU only if the CPU is the bottleneck.
 * For a folder of scans use `python -m docangle folder/ --json --threads 4`; for a PDF `--page all`; add `--consensus` when the pages of one file share their orientation.
-* Plan for the *review queue*, not the speed: 0.7 % of simulated clean scans of the primary pools (1.1 % over scan and both photo levels, `reports/FINAL_TABLES_v4_4.md`) and 7.6 % of simulated receipt photographs (mean over three levels) go to review.
+* Plan for the *review queue*, not the speed: 0.4 % of simulated clean scans of the primary pools (0.6 % over scan and both photo levels, `reports/FINAL_TABLES_2026_12.md`) and 5.4 % of simulated receipt photographs (mean over three levels) go to review.

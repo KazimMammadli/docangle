@@ -21,7 +21,7 @@ import sys
 
 import numpy as np
 
-from bench.compare_open_models import STRAIGHT, DocAngle, DocAngleCrop, DocAngleHough, MinAreaRect
+from bench.compare_open_models import HOUGH_NAME, STRAIGHT, DocAngle, DocAngleCrop, MinAreaRect
 
 SHORT = {"docangle 4.4": "docangle", "docangle 4.4 + doc_crop": "docangle + doc_crop", "PP-LCNet_x1_0_doc_ori": "PP-LCNet", "docTR page orientation": "docTR",
          "DocOrient 0.4.1": "DocOrient", "EfficientNetV2-S orientation model": "EfficientNetV2", "Tesseract 5 OSD": "Tesseract OSD",
@@ -196,7 +196,7 @@ SUMMARY_COLUMNS = [("quarter/main", "exact quarter turns"), ("handheld/main", "h
 def summary_table(runs):
     """One line per as-shipped tool: wrong-quadrant % in each setting, and the median time per page on the 'any angle' cases."""
     cols = [(k, h) for k, h in SUMMARY_COLUMNS if k.split("/")[0] in runs]
-    shipped = [c for c in runs["uniform"]["candidates"] if c not in (DocAngleHough.name, MinAreaRect.name) and not c.endswith(STRAIGHT)]
+    shipped = [c for c in runs["uniform"]["candidates"] if c not in (HOUGH_NAME, MinAreaRect.name) and not c.endswith(STRAIGHT)]
     lines = ["| tool | " + " | ".join(h for _, h in cols) + " | median ms per page, any angle |", "|---|" + "---|" * (len(cols) + 1)]
     for c in shipped:
         cells = []
@@ -212,7 +212,7 @@ def summary_table(runs):
 def speed_table(runs):
     """Median (95th percentile) milliseconds per page of every as-shipped tool in every setting; the whole call, one case at a time, CPU, two threads."""
     cols = [(k, h) for k, h in SUMMARY_COLUMNS if k.split("/")[0] in runs]
-    shipped = [c for c in runs["uniform"]["candidates"] if c not in (DocAngleHough.name, MinAreaRect.name) and not c.endswith(STRAIGHT)]
+    shipped = [c for c in runs["uniform"]["candidates"] if c not in (HOUGH_NAME, MinAreaRect.name) and not c.endswith(STRAIGHT)]
     lines = ["| tool | " + " | ".join(h for _, h in cols) + " |", "|---|" + "---|" * len(cols)]
     for c in shipped:
         cells = []
@@ -229,7 +229,7 @@ def blocks(runs):
     out = []
     for mode, d in runs.items():
         rows, cands = d["rows"], d["candidates"]
-        quad = [c for c in cands if c not in (DocAngleHough.name, MinAreaRect.name)]
+        quad = [c for c in cands if c not in (HOUGH_NAME, MinAreaRect.name)]
         for s in sorted({r["set"] for r in rows}):
             sub = [r for r in rows if r["set"] == s]
             k = f"{mode}/{slug(s)}"
@@ -243,7 +243,7 @@ def blocks(runs):
             if len({r["level"] for r in sub}) > 1:
                 out.append((f"{k}/level", f"Wrong-quadrant % by degradation level — {s}", per_group_table(sub, quad, "level")))
             if any("tilt" in r.get(DocAngle.name, {}) for r in sub) and mode != "quarter":
-                fine = [c for c in cands if c in (DocAngle.name, DocAngleCrop.name, DocAngleHough.name, MinAreaRect.name)]
+                fine = [c for c in cands if c in (DocAngle.name, DocAngleCrop.name, HOUGH_NAME, MinAreaRect.name)]
                 out.append((f"{k}/fine", f"Fine-angle task — {s}", fine_table(sub, fine)))
     if "uniform" in runs:
         out.append(("summary", "Summary", summary_table(runs)))

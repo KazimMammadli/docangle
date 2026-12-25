@@ -6,9 +6,10 @@ Stored results behind every number in the [README](../README.md) and the [book](
 
 | file | what it is |
 |---|---|
-| [FINAL_TABLES_v4_4.md](FINAL_TABLES_v4_4.md) | main benchmark of the current version: pooled tables with intervals (ch. 6.1-6.3) |
-| [FINAL_TABLES_v4_4_quadtilt.md](FINAL_TABLES_v4_4_quadtilt.md) | the same for hand-held pages: random quarter turn plus tilt (ch. 6.1) |
-| [page_interval_v4_4.txt](page_interval_v4_4.txt) | page-level interval of the main flip rate (ch. 6.1) |
+| [FINAL_TABLES_2026_12.md](FINAL_TABLES_2026_12.md) | main benchmark of the current code: pooled tables with intervals, fine angle scored against the angle of the text (ch. 6.1-6.3) |
+| [FINAL_TABLES_v4_4.md](FINAL_TABLES_v4_4.md) | the same cases with v4.4, scored against the applied rotation |
+| [FINAL_TABLES_v4_4_quadtilt.md](FINAL_TABLES_v4_4_quadtilt.md) | v4.4 on hand-held pages: random quarter turn plus tilt (ch. 6.1) |
+| [page_interval_2026_12.txt](page_interval_2026_12.txt), [page_interval_v4_4.txt](page_interval_v4_4.txt) | page-level interval of the main flip rate, current code and v4.4 (ch. 6.1) |
 | [benchmark/RESULTS.md](benchmark/RESULTS.md) | comparison with other open-source tools (ch. 5) |
 | [FINAL_REPORT.md](FINAL_REPORT.md) | lab notebook: how each version was derived, decisions and rejected ideas |
 | [METHOD_RESEARCH.md](METHOD_RESEARCH.md) | survey notes on other methods and tools |
@@ -24,10 +25,11 @@ python -c "import json,sys; from bench.run import to_markdown; print(to_markdown
 
 | file | what it is | written by |
 |---|---|---|
-| [bench_final_v4_4.json](bench_final_v4_4.json), [bench_final_v4_4_quadtilt.json](bench_final_v4_4_quadtilt.json) | raw results of the current main benchmark | `bench.run` |
+| [bench_final_2026_12.json](bench_final_2026_12.json) | raw results of the current main benchmark (21 cells, az and invoices run on the laptop, the others on a Kaggle CPU, and joined; its times are not latencies) | `bench.run` |
+| [bench_final_v4_4.json](bench_final_v4_4.json), [bench_final_v4_4_quadtilt.json](bench_final_v4_4_quadtilt.json) | the same for v4.4 | `bench.run` |
 | [skew_check_v4_4.txt](skew_check_v4_4.txt) | fine angle re-scored against each source page's own skew (consistency check, ch. 6.3) | `bench.skew_check` |
 | [dise_eval_v4_3.txt](dise_eval_v4_3.txt) | DISE-2021 out-of-domain skew test (ch. 6.3) | `bench.dise_eval` |
-| [smartdoc_eval_crop_v4_4.txt](smartdoc_eval_crop_v4_4.txt) | SmartDoc 2015 real phone frames, page cut out with the true corners (ch. 6.4) | `bench.smartdoc_eval` |
+| [smartdoc_eval_2026_12.txt](smartdoc_eval_2026_12.txt), [smartdoc_eval_crop_2026_12.txt](smartdoc_eval_crop_2026_12.txt), [smartdoc_eval_crop_v4_4.txt](smartdoc_eval_crop_v4_4.txt) | SmartDoc 2015 real phone frames: whole, and cut out with the true corners; current code and v4.4 (ch. 6.4) | `bench.smartdoc_eval` |
 | [smartdoc_eval.txt](smartdoc_eval.txt), [smartdoc_eval_rot90.txt](smartdoc_eval_rot90.txt), [smartdoc_eval_crop_rot90.txt](smartdoc_eval_crop_rot90.txt) | SmartDoc whole frames, and whole or cut-out frames with random quarter turns (ch. 6.4) | `bench.smartdoc_eval` |
 | [smartdoc_eval_doccrop_even.txt](smartdoc_eval_doccrop_even.txt), [smartdoc_eval_doccrop_odd.txt](smartdoc_eval_doccrop_odd.txt), [smartdoc_eval_doccrop_whole.txt](smartdoc_eval_doccrop_whole.txt) | opt-in document finder on SmartDoc: parameters chosen on the documents with an even `model_id`, checked on the odd ones, then all frames | `bench.smartdoc_eval` |
 | [smartdoc_page_size.txt](smartdoc_page_size.txt) | size of the page inside the SmartDoc frames | `bench.smartdoc_page_size` |
@@ -61,6 +63,8 @@ python -c "import json,sys; from bench.run import to_markdown; print(to_markdown
 
 | file | what it is | written by |
 |---|---|---|
+| [coarse_first_2026_12.txt](coarse_first_2026_12.txt) | quadrant first and then the `deskew` package, against docangle's order (ch. 11.2) | scratch script, not kept in the repository |
+| [voters_2026_12.txt](voters_2026_12.txt) | a closer look at parts of the page and five newer open models as extra voters on the unclear pages (ch. 11.1, 11.6) | scratch scripts, not kept in the repository |
 | [ocr_judge/analysis.txt](ocr_judge/analysis.txt) | OCR as the judge of the flagged pages: Tesseract and PaddleOCR readings of 143 flagged and 89 control pages in 4 quadrants (11.3); raw readings in `ocr_judge/judge_*.json`, docangle's answers and the truth in `ocr_judge/cases.json` | `bench.ocr_judge_eval` |
 | [flag_pattern_v4_4.txt](flag_pattern_v4_4.txt) | what the pages sent to review have in common (11.3); the per-case rows are in `flag_pattern_v4_4.json.gz` | `bench.flag_pattern` |
 | [ocr_rotation/all_tables.txt](ocr_rotation/all_tables.txt) | OCR engines on rotated pages: native, oracle and corrected by docangle (7.1) | `bench.ocr_rotation_eval` |
@@ -72,8 +76,9 @@ python -c "import json,sys; from bench.run import to_markdown; print(to_markdown
 
 | file | what it is | written by |
 |---|---|---|
-| [profile_stages_v4_4.txt](profile_stages_v4_4.txt) | time per stage, thread scaling, start-up | `bench.profile_stages` |
-| [latency_files_v4_4.txt](latency_files_v4_4.txt), [latency_files_v4_4_repeat.txt](latency_files_v4_4_repeat.txt) | one call on a JPEG file at three sizes, two runs | `bench.latency_files` |
+| [profile_stages_2026_12.txt](profile_stages_2026_12.txt), [profile_stages_v4_4.txt](profile_stages_v4_4.txt) | time per stage, thread scaling, start-up | `bench.profile_stages` |
+| [line_gate_2026_12.txt](line_gate_2026_12.txt) | the shorter line search of the `TOO_FEW_LINES` gate against the search of the whole page: decisions and time | `docangle.pipeline._hough_lines` |
+| [latency_files_2026_12.txt](latency_files_2026_12.txt), [latency_files_v4_4.txt](latency_files_v4_4.txt), [latency_files_v4_4_repeat.txt](latency_files_v4_4_repeat.txt) | one call on a JPEG file at three sizes; v4.4 with two runs | `bench.latency_files` |
 | [gpu_ab.txt](gpu_ab.txt) | CPU against GPU | `bench.gpu_ab` |
 | [cpu_knobs.txt](cpu_knobs.txt) | ONNX Runtime and OpenCV thread settings | `bench.cpu_knobs` |
 | [pdf_equiv.txt](pdf_equiv.txt) | opt-in PDF JPEG fast path against full rendering | `bench.pdf_equiv` |

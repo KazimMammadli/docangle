@@ -21,9 +21,10 @@ OUT = os.path.join(ROOT, "data", "cache")
 cv2.setNumThreads(2)
 
 
-def dhash(g: np.ndarray) -> int:
-    s = cv2.resize(g, (9, 8), interpolation=cv2.INTER_AREA).astype(np.int16)
-    bits = (s[:, 1:] > s[:, :-1]).flatten()
+def dhash(g: np.ndarray, n: int = 8, margin: int = 0) -> int:
+    """n x n difference hash; a ``margin`` above 0 keeps noise on flat paper from setting bits."""
+    s = cv2.resize(g, (n + 1, n), interpolation=cv2.INTER_AREA).astype(np.int16)
+    bits = (s[:, 1:] > s[:, :-1] + margin).flatten()
     return int("".join("1" if b else "0" for b in bits), 2)
 
 
@@ -45,7 +46,7 @@ def main(sample_frac=0.5, n_val=400, n_held=1500, seed=0):
     os.makedirs(tmp, exist_ok=True)
     meta, dup = [], 0
     from docangle import DocumentOrientationPipeline, PipelineConfig
-    pipe = DocumentOrientationPipeline(PipelineConfig(lcnet_tta=True, orient_weight=0))
+    pipe = DocumentOrientationPipeline(PipelineConfig(orient_weight=0))
     dropped_orient = 0
     idx = 0
     for f in sorted(glob.glob(os.path.join(ROOT, "data/external/rvl_invoice/data/*.parquet"))):

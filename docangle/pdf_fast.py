@@ -26,16 +26,15 @@ import cv2
 import numpy as np
 
 from .errors import ImageReadError
+from .jpeg import REDUCED_GRAY, jpeg_sof, reduction_factor
 from .pdf import _PDFIUM_LOCK, _pdfium, render_pdf_page
 
 _OBJ_TEXT, _OBJ_IMAGE = 1, 3
-_SOF = (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF)
 _GOOD_COLORSPACES = {1, 2, 4, 5, 7}           # DeviceGray, DeviceRGB, CalGray, CalRGB, ICCBased (not CMYK / Lab / Indexed / Separation ...)
 _MAX_OBJECTS = 300                            # an OCR text layer is fine, but every text object costs FFI calls under the lock
 _MAX_PROGRESSIVE_BYTES = 256 * 1024 * 1024    # coefficient buffer of a progressive JPEG is about w*h*components*2 bytes
 _TOKENS = re.compile(rb"/(?:Decode|SMask|Mask|ImageMask|Matte|OCProperties|ColorTransform)(?![A-Za-z])")
 
-_RED = {1: cv2.IMREAD_GRAYSCALE, 2: cv2.IMREAD_REDUCED_GRAYSCALE_2, 4: cv2.IMREAD_REDUCED_GRAYSCALE_4, 8: cv2.IMREAD_REDUCED_GRAYSCALE_8}
 
 _STATS: Counter = Counter()
 _STATS_LOCK = threading.Lock()
@@ -70,35 +69,6 @@ def enabled(flag: bool) -> bool:
 # --------------------------------------------------------------------------- #
 # Pure helpers (unit-tested without a PDF)
 # --------------------------------------------------------------------------- #
-def jpeg_sof(buf) -> Optional[Tuple[int, int, int, int, int]]:
-    """(width, height, components, precision, SOF marker) from a JPEG header held in memory, or None."""
-    mv = memoryview(buf).cast("B")
-    n = len(mv)
-    if n < 4 or mv[0] != 0xFF or mv[1] != 0xD8:
-        return None
-    i = 2
-    while i + 4 <= n:
-        if mv[i] != 0xFF:
-            i += 1
-            continue
-        m = mv[i + 1]
-        if m == 0xFF:
-            i += 1
-            continue
-        if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7:
-            i += 2
-            continue
-        if m == 0xDA:                          # start of scan before any frame header
-            return None
-        length = (mv[i + 2] << 8) | mv[i + 3]
-        if m in _SOF:
-            if i + 10 > n:
-                return None
-            return ((mv[i + 7] << 8) | mv[i + 8], (mv[i + 5] << 8) | mv[i + 6], mv[i + 9], mv[i + 4], m)
-        i += 2 + length
-    return None
-
-
 def to_device(x: float, y: float, bbox, rot: int) -> Tuple[float, float]:
     """User-space point -> displayed-page coordinates (origin top-left, y down, points) with /Rotate applied clockwise."""
     l, b, r, t = bbox
@@ -163,14 +133,6 @@ def apply_op(a: np.ndarray, op: str) -> np.ndarray:
     if op == "antitranspose":
         return cv2.flip(cv2.transpose(a), -1)
     raise ValueError(op)
-
-
-def reduction_factor(w: int, h: int, long_side: int) -> int:
-    """Largest DCT scale 1/2/4/8 whose result is still at least ``long_side`` px on its long side (never upsamples relative to a render)."""
-    f = 1
-    while f < 8 and max(w, h) // (f * 2) >= long_side:
-        f *= 2
-    return f
 
 
 def pdfium_canvas(w_pt: float, h_pt: float, long_side: int) -> Tuple[int, int]:
@@ -279,7 +241,7 @@ def _decode(plan: dict, long_side: int) -> Optional[np.ndarray]:
     """Phase B, outside the lock: reduced-size DCT decode, viewer orientation, PDFium's canvas size. None on any surprise."""
     w, h = plan["w"], plan["h"]
     f = reduction_factor(w, h, long_side)
-    a = cv2.imdecode(np.frombuffer(plan["raw"], np.uint8), _RED[f] | cv2.IMREAD_IGNORE_ORIENTATION)
+    a = cv2.imdecode(np.frombuffer(plan["raw"], np.uint8), REDUCED_GRAY[f] | cv2.IMREAD_IGNORE_ORIENTATION)
     if a is None or a.ndim != 2 or a.shape != (-(-h // f), -(-w // f)):
         return None
     a = apply_op(a, plan["op"])

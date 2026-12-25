@@ -1,0 +1,14 @@
+Quadrant first and then the PyPI package `deskew` 1.6.1 (Hough lines, 0.25 deg steps), against docangle, December 2026. Same images for all.
+light = PP-LCNet, one view; strong = docangle's own quadrant step. deskew was limited to +-15 deg in the first and third set, as intended for it.
+280 pages (40 of each of the 7 pools; one sideways source page left out) per simulated set, one degradation level per page; 200 SmartDoc frames, cut out with the
+true corners. wrong = more than 45 deg off.
+
+                              tilt up to 15 deg        any angle              camera frames
+                              wrong %  <=1 deg %      wrong %  <=1 deg %     wrong %  <=1 deg %
+light first, then deskew        14.6     81.8          41.8     56.6          18.5     40.5
+strong first, then deskew        0.4     94.9          22.5     72.3           3.5     42.5
+strong first, then Fourier       0.4     95.3          22.1     73.0           2.5     69.0
+deskew first, then strong        0.4     94.2           0.0     94.5           1.5     39.5
+docangle (Fourier, strong)       0.0     95.6           0.0     95.3           2.0     69.5
+
+Median time while five processes ran at once (a ratio, not a latency): deskew 297 ms, a whole docangle call 77 ms.

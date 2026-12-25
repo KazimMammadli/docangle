@@ -14,12 +14,12 @@ import urllib.request
 from .errors import ModelNotFoundError
 
 _REPO_MODELS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
-_RELEASE_URL = "https://github.com/KazimMammadli/docangle/releases/download/v4.4.0/"
+_RELEASE_URL = "https://github.com/KazimMammadli/docangle/releases/download/v5.0.0/"
 _CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "docangle")
 # sha256 of the files attached to the release; tests/unit/test_models.py keeps them equal to models/manifest.json
 SHA256 = {
     "pp_lcnet_doc_ori.onnx": "7ab8929b28265e3e6906fc44d966e735727f23a37ec042a3ad391667e5c13068",
-    "orient_cls_v4.onnx": "886426f28b7586517b0a5444137bff7ee508992fa48a1ba77242e7d099aa9f9c",
+    "orient_cls_v5.onnx": "a3717305296cafcbe911db591debf55350740f35354ee47a0e1128be9674161c",
     "document_angle_detector_large.onnx": "01f778baee9f121d29c6a096f774dd1a752d6f54bbc7f8eac84d932350f453da",
 }
 

@@ -1,6 +1,6 @@
 """Experiment: static int8 quantisation (QDQ, per-channel weights) of the two classifiers, calibrated on real pipeline inputs.
 
-  PYTHONPATH=. python -m bench.quantize_models make  [--cases 200]            # writes models/experimental/{orient_cls_v4,pp_lcnet_doc_ori}.int8.onnx
+  PYTHONPATH=. python -m bench.quantize_models make  [--cases 200]            # writes models/experimental/{orient_cls_v5,pp_lcnet_doc_ori}.int8.onnx
   PYTHONPATH=. python -m bench.quantize_models agree                          # logits of fp32 against int8 on fresh pipeline inputs, and the speed of each session
   # then the accuracy guard on the real pipeline:
   python -m bench.guard --base docangle --variants docangle_int8 --datasets az invoices ext_funsd ext_doclaynet --levels scan photo_hard --n 50
@@ -27,7 +27,7 @@ from .run import make_cases
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS = os.path.join(ROOT, "models")
 OUT = os.path.join(MODELS, "experimental")
-NAMES = {"orient": "orient_cls_v4", "lcnet": "pp_lcnet_doc_ori"}
+NAMES = {"orient": "orient_cls_v5", "lcnet": "pp_lcnet_doc_ori"}
 
 
 def capture(cases_per_cell, seed_start):

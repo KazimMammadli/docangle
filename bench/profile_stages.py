@@ -71,7 +71,7 @@ def main():
             return out
         setattr(obj, name, w)
     wrap(pipe._fft, "tilt", "fourier tilt (512 px)")
-    wrap(pipe, "_hough_slope", "hough line count (thread)")
+    wrap(pipe, "_hough_lines", "hough line count (thread)")
     wrap(pipe, "_lcnet_view_set", "pp-lcnet views (resize+rot)")
     wrap(pipe, "_lcnet_blob", "pp-lcnet blob (LUT)")
     sess = pipe._lcnet_session()
@@ -161,7 +161,7 @@ def main():
         emit(f"  {k:48s} " + " | ".join(f"{x:7.1f} ms" for x in np.atleast_1d(v)) + ("   (first | second predict)" if len(np.atleast_1d(v)) == 2 else ""))
     t0 = time.perf_counter(); subprocess.run([sys.executable, "-m", "docangle", page_path], capture_output=True)
     emit(f"  {'CLI one image, wall (python -m docangle page.png)':48s} {(time.perf_counter() - t0) * 1000:7.1f} ms")
-    for name, fn in (("PP-LCNet", "pp_lcnet_doc_ori.onnx"), ("own classifier v4", "orient_cls_v4.onnx"), ("regressor", "document_angle_detector_large.onnx")):
+    for name, fn in (("PP-LCNet", "pp_lcnet_doc_ori.onnx"), ("own classifier v5", "orient_cls_v5.onnx"), ("regressor", "document_angle_detector_large.onnx")):
         c = f"import time;from docangle.regressor import make_session;t=time.perf_counter();make_session('models/{fn}',2);print((time.perf_counter()-t)*1000)"
         v = sorted(float(subprocess.run([sys.executable, "-c", c], capture_output=True, text=True).stdout) for _ in range(3))[1]
         emit(f"  {'ONNX session creation: ' + name:48s} {v:7.1f} ms")

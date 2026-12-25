@@ -47,7 +47,7 @@ r.quality        # 'HIGH_CONFIDENCE', 'MEDIUM_CONFIDENCE', 'NEEDS_HUMAN_REVIEW',
 
 * *Recognising text.* docangle is not an OCR; chapter 7 measures how much it helps three OCRs.
 * *Dewarping curved pages* and perspective correction. A page photographed with strong keystone is rotated, not unwarped.
-* *Finding the page in a photo.* By default the page is assumed to fill most of the image; an experimental, opt-in detector (`doc_crop`, chapter 2.9) handles pages that lie small on a desk.
+* *Finding the page in a photo.* A simple detector (`doc_crop`, chapter 2.9) handles pages that lie small on a desk; it was tuned on one data set (SmartDoc) and a busy background can defeat it.
 * *Non-Latin scripts and handwriting.* They were not part of the training data or the tests; behaviour on them is unknown.
 
 ## 1.5 How it came about

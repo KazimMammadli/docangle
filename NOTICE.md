@@ -8,7 +8,7 @@ docangle's source code is MIT-licensed (see `LICENSE`). It uses, and in places s
 |---|---|---|
 | `models/pp_lcnet_doc_ori.onnx` | Apache-2.0 | PaddleOCR / PaddleX `PP-LCNet_x1_0_doc_ori` (Baidu, PaddlePaddle Authors), converted to ONNX without changes. The Apache-2.0 text is in `LICENSES/Apache-2.0-PaddlePaddle.txt`. |
 | MobileNetV3-Large ImageNet weights (torchvision) | BSD-3-Clause | initialisation of the own classifier before fine-tuning (the regressor's training run was not preserved); not redistributed on their own |
-| `models/orient_cls_v4.onnx`, `models/orient_cls_v4.pt` (training checkpoint), `models/orient_cls_v1.onnx` (first generation, used only by the audit tool), `models/document_angle_detector_large.onnx` | see `models/README.md` | trained for this project on the data sets below; the terms of the weights are stated separately from the code's |
+| `models/orient_cls_v5.onnx`, `models/orient_cls_v5.pt` (training checkpoint), `models/orient_cls_v4.onnx` and `models/orient_cls_v1.onnx` (earlier generations, used only by the audit tool and as a baseline), `models/document_angle_detector_large.onnx` | see `models/README.md` | trained for this project on the data sets below; the terms of the weights are stated separately from the code's |
 
 ## Libraries (installed, not redistributed)
 

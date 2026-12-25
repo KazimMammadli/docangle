@@ -40,6 +40,8 @@ def _sharp(gray):
 
 def collect(a):
     pipe = DocumentOrientationPipeline()
+    lines = pipe._hough_lines
+    pipe._hough_lines = lambda gray, enough=0: lines(gray)       # num_lines: of the whole page
     rows = []
     for ds in a.datasets:
         for lv in a.levels:

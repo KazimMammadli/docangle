@@ -10,7 +10,8 @@ pytest.importorskip("pypdfium2")
 from docangle import DocumentOrientationPipeline, PipelineConfig, rotate_image_expanded  # noqa: E402
 from docangle import pdf_fast  # noqa: E402
 from docangle.pdf import render_pdf_page  # noqa: E402
-from docangle.pdf_fast import jpeg_sof, load_pdf_page_gray, pdf_fast_stats, placement, reset_pdf_fast_stats, token_scan_ok  # noqa: E402
+from docangle.jpeg import jpeg_sof  # noqa: E402
+from docangle.pdf_fast import load_pdf_page_gray, pdf_fast_stats, placement, reset_pdf_fast_stats, token_scan_ok  # noqa: E402
 from tests.unit.helpers import build_pdf, jpeg_bytes  # noqa: E402
 
 PW, PH = 420.0, 594.0

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "docangle"
-version = "4.5.0"
+version = "5.0.0"
 description = "Document rotation angle and page orientation for Latin-script documents"
 readme = "README.md"
 license = { text = "MIT" }
@@ -24,7 +24,7 @@ dependencies = [
 
 [project.optional-dependencies]
 pdf = ["pypdfium2>=4"]                   # PDF input (BSD-3 / Apache-2.0)
-train = ["torch>=2.0", "torchvision>=0.15", "tqdm", "datasets", "scikit-learn", "Pillow"]
+train = ["torch>=2.0", "torchvision>=0.15", "timm", "tqdm", "datasets", "scikit-learn", "Pillow"]
 bench = ["Pillow", "docorient"]            # the comparison harness (docs/05, 12.5); Tesseract itself is a program, see docs/12
 dev = ["pytest>=7", "ruff"]
 

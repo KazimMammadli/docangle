@@ -7,15 +7,24 @@ image extent keeps the page border and the desk edges out of the spectrum (witho
 """
 from __future__ import annotations
 
-import threading
-from typing import Dict, Tuple
+from functools import lru_cache
 
 import cv2
 import numpy as np
 
 
+@lru_cache(maxsize=1024)
+def _taper(n: int, tukey: float) -> np.ndarray:
+    """1-D Tukey window; cached per length (a cache of whole 2-D windows grew by ~0.6 MB for every new page shape)."""
+    x = np.ones(n)
+    m = max(1, int(tukey * n / 2))
+    r = 0.5 * (1 - np.cos(np.pi * np.arange(m) / m))
+    x[:m], x[-m:] = r, r[::-1]
+    return x
+
+
 class FFTSkew:
-    """Thread-safe (the polar maps and windows are built once under a lock, ``angle`` keeps no state)."""
+    """Thread-safe: the polar maps are built once, ``tilt`` keeps no state."""
 
     def __init__(self, size: int = 512, n_angles: int = 1800, low_cut: float = 0.2, agree_deg: float = 0.5,
                  block: int = 11, offset: int = -10, tukey: float = 0.5):
@@ -26,23 +35,6 @@ class FFTSkew:
         self._mx = (c + s[None, :] * np.cos(theta)[:, None]).astype(np.float32)
         self._my = (c - s[None, :] * np.sin(theta)[:, None]).astype(np.float32)
         self._low = int(low_cut * radius)
-        self._windows: Dict[Tuple[int, int], np.ndarray] = {}
-        self._lock = threading.Lock()
-
-    def _window(self, h: int, w: int) -> np.ndarray:
-        key = (h, w)
-        win = self._windows.get(key)
-        if win is None:
-            def taper(n: int) -> np.ndarray:
-                x = np.ones(n)
-                m = max(1, int(self.tukey * n / 2))
-                r = 0.5 * (1 - np.cos(np.pi * np.arange(m) / m))
-                x[:m], x[-m:] = r, r[::-1]
-                return x
-            win = (taper(h)[:, None] * taper(w)[None, :]).astype(np.float32)
-            with self._lock:
-                self._windows[key] = win
-        return win
 
     @staticmethod
     def _peak(p: np.ndarray) -> float:
@@ -65,7 +57,7 @@ class FFTSkew:
             gray = cv2.resize(gray, (max(1, int(round(w * k))), max(1, int(round(h * k)))), interpolation=cv2.INTER_AREA)
         x = cv2.adaptiveThreshold(255 - gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY,
                                   self.block, self.offset).astype(np.float32)
-        x *= self._window(*x.shape)
+        x *= (_taper(x.shape[0], self.tukey)[:, None] * _taper(x.shape[1], self.tukey)[None, :]).astype(np.float32)
         padded = np.zeros((s, s), np.float32)
         padded[:x.shape[0], :x.shape[1]] = x
         f = cv2.dft(padded, flags=cv2.DFT_COMPLEX_OUTPUT)

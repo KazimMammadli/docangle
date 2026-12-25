@@ -1,0 +1,29 @@
+Extra voters for the unsure pages (first vote below 0.95), December 2026.
+9917 cases: main = the 6291 cases of the main benchmark, held = 2700 others (rvl_heldout, ext_funsd, ext_doclaynet with other seeds),
+camera = 926 whole SmartDoc frames. 545 cases are unsure. The stored log-posteriors of all voters were fused afterwards ("emulated"); the adopted row was then
+really run (bench_final_2026_12.json, smartdoc_eval_2026_12.txt). wrong = more than 45 deg off; accepted = wrong and not sent to review.
+
+                                     main              held              camera
+voter added (weight)           wrong acc review   wrong acc review   wrong acc review
+none                              28   4  128        18   5   41        41   0  114
+PP-LCNet on 4 parts (0.5)         22   3  105        12   4   37        39   0  107
+PP-LCNet on 4 parts (1)  ADOPTED  18   2   87         9   3   32        33   0  105
+PP-LCNet on 4 parts (2)           17   4   78         8   4   24        31   1   99
+own classifier on 4 parts (1)     23   6   68        15   4   31        45   2   95
+both on 4 parts (1, 1)            16   5   51         6   3   25        38   2   87
+tinylens small (0.5)              25   3  120        16   5   43        29   0  100
+tinylens small (1)                35   8  122        21   5   40        16   0   78
+folio-orient (1)                  26   3  120        15   4   37        43   1  110
+ocr-runner (1)                    23   4  105        13   4   41        38   0  105
+occular-deskew (0.5)              23   2  121        12   4   38        40   1  101
+occular-deskew (1)                38   5  120        14   4   34        40   4   93
+4 parts (1) + tinylens (0.5)      15   2   89         7   4   30        18   0   92
+
+The same tools alone, random sample of 840 simulated cases / 231 camera frames (maxwoe 600 / 231):
+                     wrong direction %      within 1 deg %      ms per image on this laptop
+docangle v4.5+            0.5 /  3.5          94.5 / 70.6           24
+occular-deskew            6.7 / 11.3          88.8 / 45.0          476
+tinylens small           32.7 / 20.8          90-degree steps       84
+folio-orient             38.8 / 49.4          15.2 / 32.5          134
+ocr-runner               46.5 / 53.7          90-degree steps      194
+maxwoe                   50.7 / 33.8          20.0 / 16.5          681 (Kaggle CPU)

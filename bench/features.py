@@ -17,7 +17,9 @@ import numpy as np
 
 from docangle import DocumentOrientationPipeline, PipelineConfig
 
+from . import datasets
 from .degrade import LEVELS, render, sample_angle
+from .hough import axis_angle
 from .metrics import circ_err
 from .run import make_cases
 
@@ -29,19 +31,19 @@ class Probe:
         self.pipe = DocumentOrientationPipeline(cfg)
         self.rec = {}
         p = self.pipe
-        lc, hs = p._lcnet_logpost, p._hough_slope
+        lc, hs = p._lcnet_logpost, p._hough_lines
 
-        def lcnet(gray):
-            out = lc(gray)
+        def lcnet(gray, rots):
+            out = lc(gray, rots)
             self.rec["lcnet"] = np.asarray(out, float).tolist()
             return out
 
-        def hough(gray, method=None, max_dim=None, strips=1):
-            out = hs(gray, method, max_dim, strips)
-            if method is None:
-                self.rec["h_slope"], self.rec["lines"] = float(out[0]), int(out[1])
+        def hough(gray, enough=0):                      # always the lines of the whole page
+            out = hs(gray)
+            if "lines" not in self.rec:                 # not the second call, after a regressor override
+                self.rec["h_slope"], self.rec["lines"] = axis_angle(out), int(out.size)
             return out
-        p._lcnet_logpost, p._hough_slope = lcnet, hough
+        p._lcnet_logpost, p._hough_lines = lcnet, hough
         reg = p._regressor.predict
 
         def regressor(gray):
@@ -49,14 +51,13 @@ class Probe:
             self.rec["reg_angle"] = float(out)
             return out
         p._regressor.predict = regressor
-        if p._fft is not None:
-            fx = p._fft.tilt_ex
+        fx = p._fft.tilt_ex
 
-            def tilt(gray):
-                t, sharp = fx(gray)
-                self.rec["fft_sharp"] = sharp
-                return t
-            p._fft.tilt = tilt
+        def tilt(gray):
+            t, sharp = fx(gray)
+            self.rec["fft_sharp"] = sharp
+            return t
+        p._fft.tilt = tilt
         if p._orient is not None:
             lp = p._orient.log_posterior
 
@@ -81,20 +82,21 @@ def main():
     ap.add_argument("--n", type=int, default=100)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    probe = Probe(PipelineConfig())
+    probe = Probe(PipelineConfig(early_exit_score=2.0, close_up_weight=0.0))
     rows = []
     for ds in a.datasets:
         for lv in a.levels:
             cases, _, _ = make_cases(ds, lv, a.angle_mode, a.seeds, a.n)
             for f, s, i, rng in cases:
                 page = cv2.imread(f)
-                gt = sample_angle(a.angle_mode, rng)
-                img = render(page, gt, LEVELS[lv], rng)
+                applied = sample_angle(a.angle_mode, rng)
+                img = render(page, applied, LEVELS[lv], rng)
+                gt, exact = datasets.true_angle(ds, f, applied)
                 r, rec = probe.run(img)
                 h_gap = None
                 if r.fine_tilt is not None and "h_slope" in rec:
                     h_gap = abs((rec["h_slope"] + r.fine_tilt + 45.0) % 90.0 - 45.0)    # slope = -fine tilt for the Fourier estimate
-                rows.append(dict(ds=ds, lv=lv, page=f"{ds}/{f.split('/')[-1]}", gt=gt, angle=r.angle, conf=r.confidence,
+                rows.append(dict(ds=ds, lv=lv, page=f"{ds}/{f.split('/')[-1]}", gt=gt, exact=exact, angle=r.angle, conf=r.confidence,
                                  review=r.needs_review, reasons=r.reasons, fallback=r.fallback_triggered, score=r.lcnet_score, fine_tilt=r.fine_tilt,
                                  err=(180.0 if r.angle is None else circ_err(r.angle, gt)), h_gap=h_gap, **rec))
             print("features", ds, lv, flush=True)

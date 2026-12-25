@@ -1,0 +1,108 @@
+The next own classifier (December 2026): three candidates against orient_cls_v4, through the real pipeline.
+wrong = error > 45 deg; accepted = wrong and not sent to review; <=1 = share within 1 deg of the text; fixed / broken / p = against today's pipeline, exact sign test over cases.
+certified_invoice_030 (sideways in its source) is left out everywhere.
+
+Training on a Kaggle T4, 24 000 samples per epoch, half of them parts of pages, half-turn pairs, EMA; best mean loss (NLL) over five validation pools, whole pages and parts:
+  v5_mnv3  MobileNetV3-Large from ImageNet, 18 epochs, lr 1e-3        0.0731   (the chosen one; now orient_cls_v5)
+  v5_ft    the same network from orient_cls_v4, 10 epochs, lr 3e-4    0.0775
+  v5_mnv4  MobileNetV4-Conv-M from ImageNet (timm), epoch 9 of 18     0.0897   (validation loss rose to 0.67 afterwards while the training loss fell)
+
+1. All candidates. "_cu" = the own classifier also reads the four close-up parts (weight 1); without it only PP-LCNet does. docangle = orient_cls_v4. Review below 0.90.
+## MAIN seed0 6291
+docangle     wrong  21 accepted  2 review  1.43% <=1  95.3%  fixed  0 broken  0 p=1.000
+v4_cu        wrong  14 accepted  5 review  0.81% <=1  95.5%  fixed  9 broken  2 p=0.065
+v5_mnv3      wrong  18 accepted  3 review  1.34% <=1  95.4%  fixed 11 broken  8 p=0.648
+v5_mnv3_cu   wrong  10 accepted  6 review  0.43% <=1  95.5%  fixed 15 broken  4 p=0.019
+v5_ft        wrong  13 accepted  5 review  1.32% <=1  95.4%  fixed 11 broken  3 p=0.057
+v5_ft_cu     wrong   8 accepted  5 review  0.54% <=1  95.5%  fixed 14 broken  1 p=0.001
+v5_mnv4      wrong  34 accepted  8 review  1.99% <=1  95.1%  fixed  9 broken 22 p=0.029
+
+## HELDOUT seed3 3600
+docangle     wrong  14 accepted  4 review  2.39% <=1  90.6%  fixed  0 broken  0 p=1.000
+v4_cu        wrong  10 accepted  5 review  1.28% <=1  90.7%  fixed  6 broken  2 p=0.289
+v5_mnv3      wrong  20 accepted  4 review  2.06% <=1  90.5%  fixed  5 broken 11 p=0.210
+v5_mnv3_cu   wrong  15 accepted  4 review  1.00% <=1  90.5%  fixed  7 broken  8 p=1.000
+v5_ft        wrong  18 accepted  3 review  2.36% <=1  90.6%  fixed  4 broken  8 p=0.388
+v5_ft_cu     wrong  10 accepted  3 review  1.06% <=1  90.7%  fixed  7 broken  3 p=0.344
+v5_mnv4      wrong  33 accepted 10 review  2.86% <=1  90.2%  fixed  5 broken 24 p=0.001
+
+## ALL 9891
+docangle     wrong  35 accepted  6 review  1.78% <=1  93.6%  fixed  0 broken  0 p=1.000
+v4_cu        wrong  24 accepted 10 review  0.98% <=1  93.7%  fixed 15 broken  4 p=0.019
+v5_mnv3      wrong  38 accepted  7 review  1.60% <=1  93.6%  fixed 16 broken 19 p=0.736
+v5_mnv3_cu   wrong  25 accepted 10 review  0.64% <=1  93.7%  fixed 22 broken 12 p=0.121
+v5_ft        wrong  31 accepted  8 review  1.70% <=1  93.7%  fixed 15 broken 11 p=0.557
+v5_ft_cu     wrong  18 accepted  8 review  0.73% <=1  93.8%  fixed 21 broken  4 p=0.001
+v5_mnv4      wrong  67 accepted 18 review  2.31% <=1  93.4%  fixed 14 broken 46 p=0.000
+
+SmartDoc, 926 frames, whole / cut out: wrong, accepted, review %
+  docangle    27, 1, 11.2 / 13, 1, 5.7
+  v4_cu       34, 2,  9.8 / 15, 2, 5.1
+  v5_mnv3     30, 1, 10.9 /  5, 0, 5.3
+  v5_mnv3_cu  26, 4,  7.9 /  6, 0, 4.9
+  v5_ft       25, 0, 10.2 / 11, 1, 5.3
+  v5_ft_cu    21, 1,  7.9 / 11, 2, 4.5
+  v5_mnv4     37, 2, 11.8 /  9, 0, 6.0
+
+2. Check on other cases, run after the two best variants and the limit 0.95 had been picked in 1: 600 new pages of rvl_heldout, 395-page DocLayNet validation pool (new pages;
+   it had a part in choosing the training epoch), CORD and DocLayNet pages in new renderings. [(review limit, review %, accepted)]
+## ALL 4500
+docangle     wrong  35 accepted 10 review  2.40% <=1  91.2%  fixed  0 broken  0 p=1.000 [(0.9, 2.4, 10), (0.95, 3.82, 7)]
+v5_ft_cu     wrong  18 accepted  7 review  1.07% <=1  91.4%  fixed 22 broken  5 p=0.002 [(0.9, 1.07, 7), (0.95, 1.56, 5)]
+v5_mnv3_cu   wrong  13 accepted  5 review  1.02% <=1  91.5%  fixed 24 broken  2 p=0.000 [(0.9, 1.02, 5), (0.95, 1.49, 3)]
+
+SmartDoc, 1000 other frames of the same clips (frame index 12 modulo 25), whole and cut out:
+smartdoc 1000
+ docangle    wrong 33 <=1 72.6% (limit, review %, accepted) [(0.9, 11.5, 0), (0.95, 12.9, 0)] fixed 0 broken 0
+ v5_ft_cu    wrong 22 <=1 73.1% (limit, review %, accepted) [(0.9, 7.6, 3), (0.95, 8.2, 1)] fixed 17 broken 6
+ v5_mnv3_cu  wrong 21 <=1 73.2% (limit, review %, accepted) [(0.9, 7.9, 2), (0.95, 8.5, 2)] fixed 22 broken 10
+smartdoc_crop 1000
+ docangle    wrong 8 <=1 76.4% (limit, review %, accepted) [(0.9, 6.2, 0), (0.95, 7.4, 0)] fixed 0 broken 0
+ v5_ft_cu    wrong 11 <=1 76.5% (limit, review %, accepted) [(0.9, 4.8, 0), (0.95, 4.9, 0)] fixed 5 broken 8
+ v5_mnv3_cu  wrong 8 <=1 76.6% (limit, review %, accepted) [(0.9, 4.6, 1), (0.95, 4.9, 0)] fixed 6 broken 6
+
+v5_ft_cu and v5_mnv3_cu are level over everything. v5_mnv3 was taken: best on validation, and trained without any page or document of the evaluation pools (v4, the start of v5_ft, was not).
+
+3. The finished code (v5_mnv3_cu, review below 0.95) against the previous default. It equals the experiment in all but 5 of 14 400 cases; there the higher limit makes the pipeline
+   prefer the whole image over the cut-out part (1 flip corrected, 1 new).
+cases 14400 angle differs from the experiment 4 max confidence difference 0.08999999999999997
+MAIN n=6291
+   old wrong 21 acc 2 acc5-45 3 review 1.43 <=1 95.3 <=.5 89.5
+   new wrong 10 acc 2 acc5-45 3 review 0.67 <=1 95.5 <=.5 89.6
+   fixed 15 broken 4 p=0.0192
+OTHER seeds3 without funsd n=2700
+   old wrong 14 acc 4 acc5-45 6 review 3.19 <=1 88.1 <=.5 78.6
+   new wrong 15 acc 4 acc5-45 6 review 1.41 <=1 88.0 <=.5 78.5
+   fixed 7 broken 8 p=1.0000
+seed3 all n=3600
+   old wrong 14 acc 4 acc5-45 6 review 2.39 <=1 90.6 <=.5 82.1
+   new wrong 15 acc 4 acc5-45 6 review 1.06 <=1 90.5 <=.5 82.0
+   fixed 7 broken 8 p=1.0000
+CONFIRM n=4500
+   old wrong 35 acc 10 acc5-45 2 review 2.40 <=1 91.2 <=.5 81.5
+   new wrong 13 acc 4 acc5-45 2 review 1.38 <=1 91.5 <=.5 81.8
+   fixed 25 broken 3 p=0.0000
+main primary n=3591
+   old wrong 6 acc 0 acc5-45 2 review 0.61 <=1 98.2 <=.5 94.1
+   new wrong 4 acc 1 acc5-45 2 review 0.45 <=1 98.3 <=.5 94.1
+   fixed 5 broken 3 p=0.7266
+main external n=2700
+   old wrong 15 acc 2 acc5-45 1 review 2.52 <=1 91.2 <=.5 82.9
+   new wrong 6 acc 1 acc5-45 1 review 0.96 <=1 91.4 <=.5 83.2
+   fixed 10 broken 1 p=0.0117
+main ext_doclaynet n=900
+   old wrong 9 acc 2 acc5-45 0 review 2.00 <=1 99.0 <=.5 98.9
+   new wrong 6 acc 1 acc5-45 0 review 1.33 <=1 99.3 <=.5 99.2
+   fixed 4 broken 1 p=0.3750
+main ext_cord n=900
+   old wrong 6 acc 0 acc5-45 1 review 5.44 <=1 73.0 <=.5 49.7
+   new wrong 0 acc 0 acc5-45 1 review 1.44 <=1 73.4 <=.5 50.1
+   fixed 6 broken 0 p=0.0312
+main invoices n=891
+   old wrong 4 acc 0 acc5-45 1 review 1.23 <=1 98.4 <=.5 93.4
+   new wrong 2 acc 1 acc5-45 1 review 0.67 <=1 98.7 <=.5 93.6
+   fixed 3 broken 1 p=0.6250
+main rvl_heldout n=900
+   old wrong 2 acc 0 acc5-45 0 review 1.11 <=1 97.3 <=.5 91.1
+   new wrong 2 acc 0 acc5-45 0 review 1.00 <=1 97.3 <=.5 91.1
+   fixed 2 broken 2 p=1.0000

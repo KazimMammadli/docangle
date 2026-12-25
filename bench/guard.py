@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 from .candidates import REGISTRY
+from . import datasets
 from .degrade import LEVELS, render, sample_angle
 from .metrics import circ_err
 from .run import make_cases
@@ -38,9 +39,9 @@ def main():
             cases, _, _ = make_cases(ds, lv, "uniform", a.seeds, a.n)
             for f, s, i, rng in cases:
                 page = cv2.imread(f)
-                gt = sample_angle("uniform", rng)
-                img = render(page, gt, LEVELS[lv], rng)
-                gts.append(gt)
+                applied = sample_angle("uniform", rng)
+                img = render(page, applied, LEVELS[lv], rng)
+                gts.append(datasets.true_angle(ds, f, applied)[0])
                 for n in names:
                     t0 = time.perf_counter()
                     r = fns[n](img)

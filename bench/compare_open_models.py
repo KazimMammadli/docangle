@@ -69,14 +69,7 @@ class DocAngle:
         return None if self.last is None else self.last.fine_tilt
 
 
-class DocAngleHough(DocAngle):
-    name = "docangle fine tilt by Hough (v4.1 estimator)"
-    task = "fine"
-
-    def __init__(self):
-        from docangle import DocumentOrientationPipeline, PipelineConfig
-        self.pipe = DocumentOrientationPipeline(PipelineConfig(fine_estimator="hough"))
-        self.last = None
+HOUGH_NAME = "docangle fine tilt by Hough (v4.1 estimator)"      # in the stored results only; the estimator was removed after v4.5.0
 
 
 class DocAngleCrop(DocAngle):
@@ -240,7 +233,7 @@ class Straightened:
 
 QUADRANT = [DocAngle, PPLCNet, DocTRPage, DocOrient, DuarteNet, TesseractOSD]
 STRAIGHTENED = [PPLCNet, DocTRPage, DocOrient, DuarteNet]
-FINE = [DocAngle, DocAngleHough, MinAreaRect]
+FINE = [DocAngle, MinAreaRect]
 
 
 def build(classes, only=None):

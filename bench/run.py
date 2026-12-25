@@ -94,23 +94,24 @@ def run(args):
                 recs = {c: [] for c in cands}
                 for f, s, i, rng in cases:
                     page = cv2.imread(f)
-                    gt = sample_angle(am, rng)
-                    img = render(page, gt, LEVELS[lv], rng)
+                    applied = sample_angle(am, rng)
+                    img = render(page, applied, LEVELS[lv], rng)
+                    gt, exact = datasets.true_angle(ds, f, applied)
                     for c, (fn, _) in cands.items():
                         t0 = time.perf_counter()
                         try:
                             r = fn(img)
                         except Exception as e:  # a crash is a result, not an excuse to stop
                             r = {"pred": None, "conf": 0.0, "review": True, "error": repr(e)[:80]}
-                        r.update(gt=gt, ms=(time.perf_counter() - t0) * 1000.0, file=os.path.basename(f), seed=s)
+                        r.update(gt=gt, exact=exact, ms=(time.perf_counter() - t0) * 1000.0, file=os.path.basename(f), seed=s)
                         recs[c].append(r)
-                        if args.gallery and c == args.candidates[0] and r["pred"] is not None and circ_err(r["pred"], gt) > 5.0 and gal_n.get((c, ds, lv), 0) < 25:
+                        if args.gallery and exact and c == args.candidates[0] and r["pred"] is not None and circ_err(r["pred"], gt) > 5.0 and gal_n.get((c, ds, lv), 0) < 25:
                             gal_n[(c, ds, lv)] = gal_n.get((c, ds, lv), 0) + 1
                             save_failure(os.path.join(ROOT, args.gallery), c, ds, lv, gal_n[(c, ds, lv)], page, img, gt, r)
                 for c, rs in recs.items():
                     summ = summarize(rs)
                     bad = [dict(file=r["file"], gt=r["gt"], pred=r["pred"], conf=round(r["conf"], 3), review=r["review"])
-                           for r in rs if r["pred"] is not None and circ_err(r["pred"], r["gt"]) > 5.0][:40]
+                           for r in rs if r["pred"] is not None and circ_err(r["pred"], r["gt"]) > (5.0 if r["exact"] else 45.0)][:40]
                     out["results"].append({"dataset": ds, "level": lv, "angle_mode": am, "candidate": c,
                                            "unique_pages": uniq, "pool_wrapped": wrapped, "summary": summ,
                                            "fallback_triggers": sum(1 for r in rs if r.get("fallback")),

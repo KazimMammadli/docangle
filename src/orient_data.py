@@ -7,7 +7,8 @@ Pools (all grayscale, upright, long side 1000 px, cached as PNG under data/cache
 A training sample imitates what the classifier sees at inference: the page in one of 4 orientations is
 tilted by a random angle in [-45, 45], photographed (desk/white background, light, shadow, blur, noise,
 JPEG, keystone, crop), then straightened by the estimated tilt (with ~0.5 deg error) on an expanded
-white-border canvas, and squashed to SxS. Label = clockwise orientation class index (0, 90, 180, 270).
+white-border canvas, and squashed to SxS. A close-up sample keeps only a part of that straightened image.
+Label = clockwise orientation class index (0, 90, 180, 270).
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, "data", "cache")
 LONG = 1000
 SIM_LONG = 640
+_ROT = (cv2.ROTATE_90_COUNTERCLOCKWISE, cv2.ROTATE_180, cv2.ROTATE_90_CLOCKWISE)
 
 
 def _resize_long(g: np.ndarray, long_side: int = LONG) -> np.ndarray:
@@ -77,7 +79,7 @@ def build_caches(n_synth: int = 6000, n_synth_val: int = 600, workers: int = 12,
 def _clean_real(pools) -> List[str]:
     """Drop pages the pretrained PP-LCNet is >90 % sure are NOT upright (sideways/flipped scans)."""
     from docangle import DocumentOrientationPipeline, PipelineConfig
-    pipe = DocumentOrientationPipeline(PipelineConfig(lcnet_tta=True))
+    pipe = DocumentOrientationPipeline(PipelineConfig())
     dropped = []
     for key in ("real_train", "real_val"):
         for f in pools[key]:
@@ -105,13 +107,34 @@ def _rotate_expanded(img, angle, border=255, interp=cv2.INTER_LINEAR):
     return cv2.warpAffine(img, M, (nw, nh), flags=interp, borderValue=border)
 
 
+def _has_ink(g: np.ndarray) -> bool:
+    """Strokes make many steep grey steps in any direction; blank paper, its grain, shading and a lone rule make almost none."""
+    return np.count_nonzero(cv2.morphologyEx(g, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)) > 32) > 0.005 * g.size
+
+
+def _close_up(img: np.ndarray, page: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """A part of the straightened image with side fractions 0.5-0.75, more often towards a corner; all of it if 4 draws hold no ink.
+
+    Ink is looked for on the clean ``page``, which lies in the middle of ``img`` to within ~15 px: desk, white corners and photo
+    noise cannot pass for text."""
+    hh, ww = img.shape
+    oy, ox = (hh - page.shape[0]) // 2, (ww - page.shape[1]) // 2
+    for _ in range(4):
+        h, w = int(hh * rng.uniform(0.5, 0.75)), int(ww * rng.uniform(0.5, 0.75))
+        y, x = int((hh - h) * rng.beta(0.5, 0.5)), int((ww - w) * rng.beta(0.5, 0.5))   # beta(1/2, 1/2) is dense at both ends
+        if _has_ink(page[max(0, y - oy):y + h - oy, max(0, x - ox):x + w - ox]):
+            return img[y:y + h, x:x + w]
+    return img
+
+
 def make_sample(page: np.ndarray, quadrant_ccw: int, rng: np.random.Generator, bgs: List[np.ndarray],
-                size: int = 320, augment: bool = True) -> np.ndarray:
-    """Return an SxS uint8 gray image of ``page`` (upright) in orientation ``quadrant_ccw`` (0..3)."""
-    g = np.ascontiguousarray(np.rot90(page, quadrant_ccw))
-    if max(g.shape) > SIM_LONG:  # simulate at 640 px: the classifier sees a 320 px squash anyway (3x cheaper)
-        k = SIM_LONG / max(g.shape)
-        g = cv2.resize(g, (int(g.shape[1] * k), int(g.shape[0] * k)), interpolation=cv2.INTER_AREA)
+                size: int = 320, augment: bool = True, close_up: float = 0.0) -> np.ndarray:
+    """Return an SxS uint8 gray image of ``page`` (upright) in orientation ``quadrant_ccw`` (0..3); with probability
+    ``close_up`` it shows only a part of the straightened page."""
+    g = page if quadrant_ccw == 0 else cv2.rotate(page, _ROT[quadrant_ccw - 1])
+    part = augment and close_up > 0 and rng.random() < close_up        # no draw at close_up=0: the same samples as without it
+    # the classifier sees a 320 px squash, so 640 px is enough for a whole page (3x cheaper); a part needs the pipeline's 1000 px
+    g = _resize_long(g, LONG if part else SIM_LONG)
     if not augment:
         return cv2.resize(g, (size, size), interpolation=cv2.INTER_AREA)
     tilt = float(rng.uniform(-45, 45))
@@ -140,12 +163,17 @@ def make_sample(page: np.ndarray, quadrant_ccw: int, rng: np.random.Generator, b
             canvas = np.full((ch, cw), int(rng.integers(20, 200)), np.uint8)
         oy, ox = (ch - nh) // 2 + int(rng.integers(-10, 11)), (cw - nw) // 2 + int(rng.integers(-10, 11))
         oy, ox = max(0, min(ch - nh, oy)), max(0, min(cw - nw, ox))
-        reg = canvas[oy:oy + nh, ox:ox + nw].astype(np.float32)
-        a = ra.astype(np.float32) / 255.0
-        canvas[oy:oy + nh, ox:ox + nw] = np.clip(reg * (1 - a) + rg.astype(np.float32) * a * float(rng.uniform(0.85, 1.0)), 0, 255).astype(np.uint8)
+        reg = canvas[oy:oy + nh, ox:ox + nw]
+        u = np.float32(rng.uniform(0.85, 1.0))
+        # reg * (1 - a) + rg * a * u with a = ra / 255: only the anti-aliased rim needs that arithmetic, where a = 1 a table does
+        rim = np.flatnonzero((ra - 1) < 254)                           # 0 < ra < 255 (uint8: 0 wraps to 255)
+        a = ra.flat[rim].astype(np.float32) / 255.0
+        mixed = (reg.flat[rim].astype(np.float32) * (1 - a) + rg.flat[rim].astype(np.float32) * a * u).astype(np.uint8)
+        cv2.copyTo(cv2.LUT(rg, (np.arange(256, dtype=np.float32) * u).astype(np.uint8)), cv2.compare(ra, 255, cv2.CMP_EQ), reg)
+        reg.flat[rim] = mixed
         img = canvas
     else:
-        img = np.where(ra > 127, rg, 255).astype(np.uint8)
+        img = cv2.max(rg, cv2.compare(ra, 127, cv2.CMP_LE))           # the page where ra > 127, white elsewhere
     # lighting gradient / vignette / shadow band: built at 1/8 resolution, upsampled, applied in one multiply
     hh, ww = img.shape
     if rng.random() < 0.7:
@@ -162,16 +190,24 @@ def make_sample(page: np.ndarray, quadrant_ccw: int, rng: np.random.Generator, b
             dd = (xx * np.cos(a) + yy * np.sin(a) - c0) / (0.08 * max(sh_, sw_))
             fac *= 1.0 - float(rng.uniform(0.1, 0.35)) * np.exp(-dd * dd)
         fac = cv2.resize(fac, (ww, hh), interpolation=cv2.INTER_LINEAR)
-        img = np.clip(img * fac, 0, 255).astype(np.uint8)
+        img = cv2.min(cv2.multiply(img.astype(np.float32), fac), 255).astype(np.uint8)   # fac > 0
     if rng.random() < 0.35:
         img = cv2.GaussianBlur(img, (0, 0), float(rng.uniform(0.5, 1.8)))
     if rng.random() < 0.4:
-        img = np.clip(img + rng.standard_normal(img.shape, dtype=np.float32) * float(rng.uniform(1, 9)), 0, 255).astype(np.uint8)
+        noise = rng.standard_normal(img.shape, dtype=np.float32)
+        noise *= float(rng.uniform(1, 9))
+        noise += img
+        img = np.clip(noise, 0, 255, out=noise).astype(np.uint8)
     if rng.random() < 0.5:
         img = cv2.imdecode(cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(30, 95))])[1], cv2.IMREAD_GRAYSCALE)
     # --- straighten with the (slightly wrong) tilt estimate, white border like the pipeline
     img = _rotate_expanded(img, -(tilt + float(rng.normal(0, 0.5))), 255)
-    if rng.random() < 0.15:  # a bit of the page cut off
+    if part:
+        img = _close_up(img, g, rng)
+        if rng.random() < 0.3:  # a small or distant page: the part has fewer pixels than the network input
+            k = int(size * rng.uniform(0.4, 0.9))
+            img = cv2.resize(img, (k, k), interpolation=cv2.INTER_AREA)
+    elif rng.random() < 0.15:  # a bit of the page cut off
         hh, ww = img.shape
         f_ = float(rng.uniform(0.03, 0.1))
         side = int(rng.integers(4))
@@ -183,11 +219,12 @@ _MEAN, _STD = 0.449, 0.226
 
 
 class OrientationDataset(Dataset):
-    """Infinite-style dataset: each index draws a random page/orientation (seeded per index if ``fixed``)."""
+    """Index i is a random page and orientation from an rng seeded by (seed, i): the same index gives the same sample in any
+    worker, and a training run gives every epoch indices of its own. Images are uint8 (1, S, S), normalised on the batch."""
 
-    def __init__(self, pools: List[List[str]], weights: List[float], n: int, size: int = 320,
-                 augment: bool = True, fixed_seed: Optional[int] = None, bg_dir: Optional[str] = None):
-        self.pools, self.n, self.size, self.augment, self.fixed_seed = pools, n, size, augment, fixed_seed
+    def __init__(self, pools: List[List[str]], weights: List[float], n: int, size: int = 320, seed: int = 0,
+                 bg_dir: Optional[str] = None, close_up: float = 0.0):
+        self.pools, self.n, self.size, self.seed, self.close_up = pools, n, size, seed, close_up
         w = np.array(weights, float)
         self.weights = w / w.sum()
         bg_dir = bg_dir or os.path.join(ROOT, "data", "backgrounds")
@@ -197,13 +234,14 @@ class OrientationDataset(Dataset):
         return self.n
 
     def __getitem__(self, i):
-        rng = np.random.default_rng([self.fixed_seed, i]) if self.fixed_seed is not None else np.random.default_rng()
+        rng = np.random.default_rng([self.seed, i])
         pi = int(rng.choice(len(self.pools), p=self.weights))
         page = cv2.imread(self.pools[pi][int(rng.integers(len(self.pools[pi])))], cv2.IMREAD_GRAYSCALE)
+        if page.shape[0] == page.shape[1] and rng.random() < 0.5:      # DocLayNet pages are stretched to a square: paper shape again
+            page = cv2.resize(page, (int(page.shape[0] * rng.uniform(0.7, 0.8)), page.shape[0]), interpolation=cv2.INTER_AREA)
         q = int(rng.integers(4))                 # CCW quadrant applied
-        x = make_sample(page, q, rng, self.bgs, self.size, self.augment)
-        t = torch.from_numpy(x).float().div_(255.0).sub_(_MEAN).div_(_STD)[None]
-        return t, (-q) % 4, pi                   # label: clockwise class index
+        x = make_sample(page, q, rng, self.bgs, self.size, close_up=self.close_up)
+        return torch.from_numpy(x)[None], (-q) % 4, pi      # label: clockwise class index
 
 
 def main():

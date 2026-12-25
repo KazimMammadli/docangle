@@ -20,6 +20,7 @@ from docangle import DocumentOrientationPipeline, PipelineConfig
 from docangle.pdf_fast import pdf_fast_stats, reset_pdf_fast_stats
 from tests.unit.helpers import build_pdf, jpeg_bytes
 
+from . import datasets
 from .degrade import LEVELS, render, sample_angle
 from .metrics import circ_err
 from .run import make_cases
@@ -56,13 +57,14 @@ def main():
             cases, _, _ = make_cases(pool, lv, "uniform", 1, a.n)
             for i, (f, s, ci, rng) in enumerate(cases):
                 page = cv2.imread(f)
-                gt = sample_angle("uniform", rng)
-                img = render(page, gt, LEVELS[lv], rng)
+                applied = sample_angle("uniform", rng)
+                img = render(page, applied, LEVELS[lv], rng)
+                gt, exact = datasets.true_angle(pool, f, applied)
                 v = VARIANTS[i % len(VARIANTS)]
                 path = os.path.join(tmp, "p.pdf")
                 wrap(img, v[1], v[2], v[3], path)
                 ro, rf = off.predict(path), on.predict(path)
-                rows.append(dict(pool=pool, lv=lv, variant=v[0], gt=gt, file=os.path.basename(f), a_off=ro.angle, a_on=rf.angle, rev_off=ro.needs_review, rev_on=rf.needs_review,
+                rows.append(dict(pool=pool, lv=lv, variant=v[0], gt=gt, exact=exact, file=os.path.basename(f), a_off=ro.angle, a_on=rf.angle, rev_off=ro.needs_review, rev_on=rf.needs_review,
                                  conf_off=ro.confidence, conf_on=rf.confidence))
             print("done", pool, lv, flush=True)
     L = [f"{len(rows)} pages (one-page JPEG scanner-style PDFs), fast-path usage: {pdf_fast_stats()}"]

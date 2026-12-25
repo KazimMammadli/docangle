@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
-from docangle import DocumentOrientationPipeline, PipelineConfig, rotate_image_expanded
+from docangle import DocumentOrientationPipeline, rotate_image_expanded
 from docangle.fftskew import FFTSkew
 from tests.unit.helpers import ruled_page
 
@@ -31,13 +31,8 @@ def test_tilt_is_folded_modulo_90():
     assert FFTSkew(512).tilt(page) == pytest.approx(4.0, abs=1.0)
 
 
-def test_pipeline_fft_mode_runs_and_reports_angle():
-    pipe = DocumentOrientationPipeline(PipelineConfig(fine_estimator="fft", fft_alarm_deg=3.0))
+def test_pipeline_reports_the_fourier_tilt():
+    pipe = DocumentOrientationPipeline()
     r = pipe.predict(rotate_image_expanded(_text_page(), 12.0))
     assert r.angle is not None
     assert r.fine_tilt == pytest.approx(12.0, abs=1.0)      # the Fourier tilt, whatever the classifiers decide
-
-
-def test_bad_fine_estimator_rejected():
-    with pytest.raises(ValueError):
-        PipelineConfig(fine_estimator="radon")

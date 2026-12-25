@@ -21,7 +21,9 @@ import numpy as np
 from docangle import DocumentOrientationPipeline, PipelineConfig, rotate_image_expanded
 from docangle.pipeline import _to_gray
 
+from . import datasets
 from .degrade import LEVELS, render, sample_angle
+from .hough import axis_angle
 from .run import make_cases
 
 
@@ -41,14 +43,14 @@ class Replay:
         if row["std"] < cfg.min_std or min(h, w) < cfg.min_side:
             return None
         tilt, sharp = p._fft.tilt_ex(work)
-        h_slope, lines = p._hough_slope(work, None, cfg.pass1_max_dim, cfg.pass1_strips)
+        degs = p._hough_lines(work)
         ortho = rotate_image_expanded(work, -tilt)
         views, owner = p._lcnet_view_set(ortho)
         sess = p._lcnet_session()
         probs = sess.run(None, {sess.get_inputs()[0].name: p._lcnet_blob(views)})[0]
         ks = (0, 1, 2, 3)
         lg = p._orient.logits(p._orient.views(ortho, ks))
-        row.update(fine_tilt=float(tilt), fft_sharp=float(sharp), h_slope=float(h_slope), lines=int(lines),
+        row.update(fine_tilt=float(tilt), fft_sharp=float(sharp), h_slope=axis_angle(degs), lines=int(degs.size),
                    lc_owner=[int(o) for o in owner], lc_probs=np.asarray(probs, float).round(6).tolist(),
                    or_logits=np.asarray(lg, float).round(5).tolist(), reg_angle=float(p._regressor.predict(work)),
                    ink=float((work < 128).mean()))
@@ -72,10 +74,11 @@ def main():
             cases, _, _ = make_cases(ds, lv, a.angle_mode, a.seeds, a.n, a.seed_start)
             for f, s, i, rng in cases:
                 page = cv2.imread(f)
-                gt = sample_angle(a.angle_mode, rng)
-                img = render(page, gt, LEVELS[lv], rng)
+                applied = sample_angle(a.angle_mode, rng)
+                img = render(page, applied, LEVELS[lv], rng)
+                gt, exact = datasets.true_angle(ds, f, applied)
                 r = rp.run(img)
-                rows.append(dict(ds=ds, lv=lv, seed=s, page=f"{ds}/{f.split('/')[-1]}", gt=gt, **(r if r is not None else {"skipped": True})))
+                rows.append(dict(ds=ds, lv=lv, seed=s, page=f"{ds}/{f.split('/')[-1]}", gt=gt, exact=exact, **(r if r is not None else {"skipped": True})))
             print("views", ds, lv, flush=True)
     json.dump(rows, open(a.out, "w"))
     print("wrote", a.out, len(rows))

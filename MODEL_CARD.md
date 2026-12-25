@@ -5,11 +5,11 @@
 | file | role | size | licence / provenance |
 |---|---|---|---|
 | `models/pp_lcnet_doc_ori.onnx` | 4-way page orientation (0/90/180/270), 4 rotated views + centre crop | 6.8 MB | PaddleOCR / PaddleX `PP-LCNet_x1_0_doc_ori`, **Apache-2.0**, converted to ONNX, unchanged |
-| `models/orient_cls_v4.onnx` | 4-way page orientation, our own, 2 views (0° and 180°) | 17 MB | trained here (`src/train_orientation.py`); MobileNetV3-Large (torchvision, ImageNet-pretrained, BSD-3) fine-tuned on the data below |
+| `models/orient_cls_v5.onnx` | 4-way page orientation, our own, 2 views (0° and 180°) | 17 MB | trained here (`src/train_orientation.py`); MobileNetV3-Large (torchvision, ImageNet-pretrained, BSD-3) trained on the data below |
 | `models/document_angle_detector_large.onnx` | global 360° `[sin, cos]` regressor, **fallback only** (its fallback flag was set in 63 of 6300 benchmark cases, 1.0 %) | 12 MB | see `models/README.md`; the training run was not preserved ("Known limits") |
 
-SHA-256 and provenance of every file: `models/manifest.json`. `models/orient_cls_v1.onnx` is the first generation, kept only because `src/label_audit.py` uses it as an independent voter (the
-pipeline does not load it when v4 exists). v3 (the intermediate model of the first benchmark round) is not included.
+SHA-256 and provenance of every file: `models/manifest.json`. `models/orient_cls_v1.onnx` and `models/orient_cls_v4.onnx` are earlier generations, kept as voters of
+`src/label_audit.py` and as a baseline; the pipeline never loads them.
 
 ## What the pipeline decides
 
@@ -18,26 +18,30 @@ pipeline does not load it when v4 exists). v3 (the intermediate model of the fir
 
 * **Fine tilt (mod 90°)** — signal processing, not learned (v4.2+): the peak of the radial projection of the 2-D DFT magnitude of a binarised,
   windowed 512-px copy of the page, folded mod 90° (`docangle/fftskew.py`). A Hough line count runs next to the classifiers and only feeds the
-  `TOO_FEW_LINES` gate. (v4.1 used Hough pass 1 + pass 2 for the tilt: `fine_estimator="hough"`.)
+  `TOO_FEW_LINES` gate.
 * **Which of the 4 quadrants (0/90/180/270)** — the only place a mistake produces a flipped page. Decided by the **sum of the
-  log-posteriors of PP-LCNet (4 rotated views) and our own classifier (0° and 180° views)**. Rotation voting: a page of class c
+  log-posteriors of PP-LCNet (4 rotated views) and our own classifier (0° and 180° views)**; on unclear pages both also read four parts of the page. Rotation voting: a page of class c
   rotated by 90·r looks like class c−r, so every view votes for the same page-level class.
 
-## Our classifier (`orient_cls_v4`)
+## Our classifier (`orient_cls_v5`)
 
 * Input: grayscale page squashed to 320×320, mean 0.449 / std 0.226. Output: 4 logits (clockwise class).
-* Training script: `src/train_orientation.py` (args stored in the checkpoint; epoch history in `models/orient_cls_v4_history.json`).
+* Training script: `src/train_orientation.py` (args stored in the checkpoint; epoch history in `models/orient_cls_v5_history.json`).
 * **Training samples** are simulated photographs: random tilt in ±45°, desk/background, lighting gradients and shadows, blur, noise, JPEG,
   keystone, partial crop, then straightened with an estimate that is ~0.5° wrong, like the real pipeline (`src/orient_data.py`).
+  Half of them show only a part of the page.
 * **Pages used for training** (all grayscale, long side 1000 px, cached under `data/cache/`, git-ignored, rebuildable):
 
   | pool | what | pages | note |
   |---|---|---|---|
-  | `real_train` | Tobacco3482 train split (scanned business docs) | 2587 | of the 2785 train pages: 143 moved to `real_train_dropped` (audit), 55 set aside by the automatic filter (`.dropped`) |
+  | `real_train` | Tobacco3482 train split (scanned business docs) | 2576 | of the 2785 train pages: 143 moved to `real_train_dropped` (audit), 55 set aside by the automatic filter (`.dropped`) |
   | `synth_train` | procedural Latin/Azerbaijani-flavoured office pages (`src/synth_docs.py`) | 6000 | |
-  | `rvl_inv_train` | RVL-CDIP "invoice" class (HF `rvl_invoice`) | 6022 | after audit, see below |
-  | `cord_train` | CORD v2 *train* receipts photographed by phone | 700 | upright by construction; checked visually |
-  | `doclaynet_train` | DocLayNet-small pages (financial reports, manuals, patents, …) | 424 | |
+  | `rvl_inv_train` | RVL-CDIP "invoice" class (HF `rvl_invoice`) | 5843 | after audit, see below |
+  | `cord_train` | CORD v2 *train* receipts photographed by phone | 666 | upright by construction; checked visually |
+  | `doclaynet_train` | DocLayNet-small pages (financial reports, manuals, patents, …) | 261 | |
+  | `doclaynet_large_train` | DocLayNet v1.2 pages, six kinds of documents | 7914 | audited; blank and text-less pages left out |
+
+  Near-duplicates of evaluation pages and pages of the same DocLayNet documents were removed (`docs/03-models-and-data.md`, 3.2).
 
 * **Label-noise audit (important).** 17.6 to 18.8 % of the audited RVL-CDIP pages labelled "upright invoice" (1290 of 7312, 74 of 400, 282 of 1500) and about 5 % of Tobacco pages are in fact
   sideways or upside down in the source dataset. A first model trained on the raw data memorised those mistakes. Every pool was therefore

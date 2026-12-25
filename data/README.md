@@ -14,6 +14,7 @@ Everything under `data/cache/`, `data/external/` and `data/splits/` is git-ignor
 | `cache/real_{train,val}`, `cache/synth_{train,val}` | Tobacco train/val pages (cleaned), procedural Azerbaijani-flavoured pages | `src/orient_data.py`, `src/synth_docs.py` | classifier training / validation |
 | `cache/cord_{train,val}` | CORD v2 *train* split receipts photographed by phone (700 / 100) | `src/prep_external.py training` | classifier training / validation |
 | `cache/doclaynet_{train,val}` | DocLayNet-small pages (424 / 80) | same | classifier training / validation |
+| `cache/doclaynet_large_{train,val}` | DocLayNet v1.2 pages of documents that no evaluation pool contains (7998 / 400 before the audit of unclear pages) | `src/prep_external.py doclaynet_large`, `src/label_audit.py --drop` | classifier training / validation |
 | `cache/ext_funsd` (199), `cache/ext_cord` (200), `cache/ext_doclaynet` (300) | FUNSD scanned forms, CORD v2 test+validation receipts, DocLayNet-small pages | `src/prep_external.py`, audited with `src/audit_external.py` | **held-out** benchmark pools, never trained on |
 | `raw_documents/`, `backgrounds/` | 65 sample docs, 20 background textures | generated / RVL demo | synthetic data generator |
 | `external/` | the raw downloads (funsd, cord_v2, doclaynet_small, rvl_invoice, brno_mobile_test) | Hugging Face | **`brno_mobile_test` was a set of 48-px text-line crops, not pages: unusable, deleted 2026-10-11** |
